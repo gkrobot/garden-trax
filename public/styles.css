@@ -149,3 +149,6 @@ a.button-link { display: inline-block; font-weight: 700; background: var(--accen
 #setup form { display: grid; gap: 0.2rem; }
 #setup button { margin-top: 0.4rem; }
 #login .linkish { margin-top: 0.8rem; }
+
+/* iPhone Safari zooms into any field whose text is smaller than 16px, so keep fields at 16px. */
+input, select, textarea { font-size: 16px !important; }
