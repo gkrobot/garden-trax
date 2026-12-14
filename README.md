@@ -14,7 +14,7 @@
 
 ## Features
 
-- **Overview:** a spreadsheet-style grid with one row per plant and a column each for watering and fertilizing, showing what is overdue, due soon, OK, or paused, and when it was last done. Tick any number of cells, choose a date, and save to log them all at once. "Select due" ticks everything that needs care. Filter by place or show only what needs attention.
+- **Overview:** a spreadsheet-style grid with one row per plant and a column each for watering and fertilizing, showing what is overdue, due soon, OK, or paused, and when it was last done. Tick any number of cells, choose a date, and save to log them all at once. Filter by place or show only what needs attention.
 - **Plants:** every plant as a card with its status and a one-tap "Watered" / "Fertilized". Add a plant here.
 - **Plant pages:** status for each kind of care, with an optional note and date when logging one plant, care notes (light, soil, pruning, fertilizer mix), the pauses that apply, and the plant's full history. There's a spot reserved for photos.
 - **History:** every watering and fertilizing, filterable by plant and type. Edit or delete any entry.

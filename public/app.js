@@ -262,18 +262,6 @@ async function viewOverview() {
               { scope: "col" },
               h("span", { class: "th-title" }, KIND[k].noun),
               h("span", { class: "th-sub" }, countsText(k, plants)),
-              h(
-                "button",
-                {
-                  type: "button",
-                  class: "linkish",
-                  onclick: () => {
-                    for (const p of shown) if (needsCare(p[k])) st.picked[k].add(p.id);
-                    render();
-                  },
-                },
-                "Select due",
-              ),
             ),
           ),
         ),
