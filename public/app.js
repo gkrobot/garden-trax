@@ -331,24 +331,31 @@ function eventRow(ev, { showPlant, refresh }) {
     { class: "row" },
     h(
       "div",
-      { class: "row-main" },
-      kindChip(ev.kind),
-      h("strong", {}, fmtDate(ev.done_on)),
-      showPlant ? h("a", { href: `#/plant/${ev.plant_id}` }, ev.plant_name) : null,
-      ev.notes ? h("span", { class: "hint grow" }, ev.notes) : h("span", { class: "grow" }),
-      h("button", { type: "button", class: "linkish", onclick: () => (editor.hidden = !editor.hidden) }, "Edit"),
+      { class: "row-main event-main" },
       h(
-        "button",
-        {
-          type: "button",
-          class: "danger",
-          onclick: guarded(async () => {
-            if (!confirm("Delete this entry?")) return;
-            await api(`/api/events/${ev.id}`, { method: "DELETE" });
-            await refresh();
-          }),
-        },
-        "Delete",
+        "div",
+        { class: "event-info" },
+        h("div", { class: "event-line" }, kindChip(ev.kind), h("strong", {}, fmtDate(ev.done_on))),
+        showPlant ? h("a", { class: "plant-link", href: `#/plant/${ev.plant_id}` }, ev.plant_name) : null,
+        ev.notes ? h("span", { class: "hint event-note" }, ev.notes) : null,
+      ),
+      h(
+        "div",
+        { class: "row-actions" },
+        h("button", { type: "button", class: "small secondary", onclick: () => (editor.hidden = !editor.hidden) }, "Edit"),
+        h(
+          "button",
+          {
+            type: "button",
+            class: "small danger",
+            onclick: guarded(async () => {
+              if (!confirm("Delete this entry?")) return;
+              await api(`/api/events/${ev.id}`, { method: "DELETE" });
+              await refresh();
+            }),
+          },
+          "Delete",
+        ),
       ),
     ),
     editor,
@@ -764,7 +771,7 @@ function pauseRow(p, refresh) {
       { class: "row-main" },
       h("span", { class: `chip chip-kind-${p.kind}` }, `${KIND[p.kind].icon} ${KIND[p.kind].noun}`),
       h("strong", {}, pauseSummary(p)),
-      p.plant_id ? h("a", { href: `#/plant/${p.plant_id}` }, p.plant_name) : h("span", { class: "chip chip-tag" }, "All plants"),
+      p.plant_id ? h("a", { class: "plant-link", href: `#/plant/${p.plant_id}` }, p.plant_name) : h("span", { class: "chip chip-tag" }, "All plants"),
       p.reason ? h("span", { class: "hint grow" }, p.reason) : h("span", { class: "grow" }),
       h("button", { type: "button", class: "linkish", onclick: () => (editor.hidden = !editor.hidden) }, "Edit"),
       h(
