@@ -143,3 +143,9 @@ dl.facts dd { margin: 0; white-space: pre-wrap; }
 #login button { margin-top: 0.4rem; }
 .toast { position: fixed; bottom: 1.2rem; left: 50%; transform: translateX(-50%); background: var(--accent-deep); color: #fff; padding: 0.6rem 1.1rem; border-radius: 999px; box-shadow: var(--shadow); font-weight: 700; z-index: 10; max-width: 90vw; }
 .card .grid-2 { margin-top: 0.8rem; }
+.key { font-family: ui-monospace, monospace; background: var(--accent-soft); padding: 0.7rem; border-radius: 12px; word-break: break-all; letter-spacing: 0.05em; user-select: all; }
+a.button-link { display: inline-block; font-weight: 700; background: var(--accent); color: #fff; padding: 0.55rem 1.1rem; border-radius: 999px; text-decoration: none; }
+#setup { max-width: 380px; margin: 2.5rem auto; }
+#setup form { display: grid; gap: 0.2rem; }
+#setup button { margin-top: 0.4rem; }
+#login .linkish { margin-top: 0.8rem; }

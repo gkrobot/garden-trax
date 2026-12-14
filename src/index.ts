@@ -1,4 +1,4 @@
-import { hmacHex, timingSafeEqual, verifyPassword } from "./crypto";
+import { hashPassword, hmacHex, timingSafeEqual, verifyPassword } from "./crypto";
 import {
   createEvents,
   createPauses,
@@ -19,7 +19,7 @@ import {
   type Json,
   type Result,
 } from "./data";
-import { base32Decode, verifyTotp } from "./totp";
+import { base32Decode, base32Encode, totpUri, verifyTotp } from "./totp";
 
 export interface Env {
   DB: D1Database;
@@ -33,6 +33,10 @@ const SESSION_IDLE_SECONDS = 60 * 60 * 36; // signed out after 36 hours without 
 const SESSION_MAX_SECONDS = 60 * 60 * 24 * 30; // hard limit: 30 days from sign-in
 const PENDING_TTL = 300;
 const MAX_CODE_ATTEMPTS = 3;
+const SETUP_TTL = 15 * 60; // seconds to finish adding the authenticator code
+const APPROVAL_TTL = 24 * 60 * 60; // seconds an approved username stays open for setup
+const USERNAME_RE = /^[a-z0-9]{2,32}$/;
+const ISSUER = "Sprinkle & Sprout";
 const enc = new TextEncoder();
 
 type Account = { username: string; password_hash: string; totp_secret: string; last_counter: number };
@@ -61,6 +65,8 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   if (pathname === "/api/login/password" && method === "POST") return loginPassword(request, env, url);
   if (pathname === "/api/login/code" && method === "POST") return loginCode(request, env, url);
   if (pathname === "/api/logout" && method === "POST") return logout(request, url);
+  if (pathname === "/api/setup/start" && method === "POST") return setupStart(request, env, url);
+  if (pathname === "/api/setup/confirm" && method === "POST") return setupConfirm(request, env, url);
 
   const username = await sessionUser(request, env);
   if (pathname === "/api/session" && method === "GET") return json({ authenticated: username !== null, username });
@@ -184,6 +190,73 @@ async function loginCode(request: Request, env: Env, url: URL): Promise<Response
   });
   res.headers.append("Set-Cookie", cookie(PENDING_COOKIE, "", 0, "/api/login"));
   return res;
+}
+
+// First-time setup, step 1: the username must have been allowed in the database, with its setup code.
+// Holds the new password hash and authenticator key until step 2 proves the key was added to an app.
+async function setupStart(request: Request, env: Env, url: URL): Promise<Response> {
+  if (!sameOrigin(request, url)) return json({ error: "forbidden" }, 403);
+  const body = await readJson(request);
+  if (!body || typeof body.username !== "string" || typeof body.setup_code !== "string" || typeof body.password !== "string") {
+    return json({ error: "invalid request" }, 400);
+  }
+  const username = body.username.trim().toLowerCase();
+  if (!USERNAME_RE.test(username)) return json({ error: "usernames are 2 to 32 lowercase letters and digits" }, 400);
+  if (body.password.length < 12 || body.password.length > 200) return json({ error: "use a password of 12 to 200 characters" }, 400);
+
+  const allowed = await env.DB.prepare("SELECT setup_code FROM allowed_usernames WHERE username = ? AND created_at > ?")
+    .bind(username, Math.floor(Date.now() / 1000) - APPROVAL_TTL)
+    .first<{ setup_code: string }>();
+  const codeOk = allowed ? timingSafeEqual(enc.encode(allowed.setup_code), enc.encode(body.setup_code.trim())) : false;
+  // One message for every failure, so it doesn't reveal which usernames are allowed.
+  if (!allowed || !codeOk || (await getAccount(env, username))) {
+    return json({ error: "that username or setup code isn't right" }, 403);
+  }
+
+  const secret = base32Encode(crypto.getRandomValues(new Uint8Array(20)));
+  const expiresAt = Math.floor(Date.now() / 1000) + SETUP_TTL;
+  await env.DB.prepare(
+    `INSERT INTO setup_pending (username, password_hash, totp_secret, expires_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT(username) DO UPDATE SET password_hash = excluded.password_hash,
+       totp_secret = excluded.totp_secret, expires_at = excluded.expires_at`,
+  )
+    .bind(username, await hashPassword(body.password), secret, expiresAt)
+    .run();
+  return json({ ok: true, secret, uri: totpUri(secret, username, ISSUER) });
+}
+
+// First-time setup, step 2: a valid code from the authenticator app creates the account and signs in.
+async function setupConfirm(request: Request, env: Env, url: URL): Promise<Response> {
+  if (!sameOrigin(request, url)) return json({ error: "forbidden" }, 403);
+  const body = await readJson(request);
+  if (!body || typeof body.username !== "string" || typeof body.code !== "string") return json({ error: "invalid request" }, 400);
+  const username = body.username.trim().toLowerCase();
+
+  const pending = await env.DB.prepare(
+    "SELECT password_hash, totp_secret FROM setup_pending WHERE username = ? AND expires_at > ?",
+  )
+    .bind(username, Math.floor(Date.now() / 1000))
+    .first<{ password_hash: string; totp_secret: string }>();
+  if (!pending) return json({ error: "this setup expired; start again" }, 400);
+
+  const counter = await verifyTotp(base32Decode(pending.totp_secret), body.code.trim(), -1);
+  if (counter === null) return json({ error: "invalid code" }, 401);
+
+  try {
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO accounts (username, password_hash, totp_secret, last_counter, created_at) VALUES (?, ?, ?, ?, ?)",
+      ).bind(username, pending.password_hash, pending.totp_secret, counter, new Date().toISOString()),
+      env.DB.prepare("DELETE FROM setup_pending WHERE username = ?").bind(username),
+      env.DB.prepare("DELETE FROM allowed_usernames WHERE username = ?").bind(username),
+    ]);
+  } catch (err) {
+    if (err instanceof Error && /UNIQUE constraint failed/i.test(err.message)) return json({ error: "that login already exists" }, 409);
+    throw err;
+  }
+  return json({ ok: true, username }, 200, {
+    "Set-Cookie": await issueSessionCookie(env, username, Math.floor(Date.now() / 1000)),
+  });
 }
 
 function logout(request: Request, url: URL): Response {
