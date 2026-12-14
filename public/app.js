@@ -1053,9 +1053,9 @@ $("#setup-start").addEventListener("submit", async (event) => {
   try {
     const r = await api("/api/setup/start", {
       method: "POST",
-      body: { username: form.username.value, setup_code: form.setup_code.value, password: form.password.value },
+      body: { username: form.setup_username.value, setup_code: form.setup_code.value, password: form.setup_password.value },
     });
-    setupUsername = form.username.value.trim().toLowerCase();
+    setupUsername = form.setup_username.value.trim().toLowerCase();
     $("#setup-key").textContent = r.secret.match(/.{1,4}/g).join(" ");
     $("#setup-key").dataset.raw = r.secret;
     $("#setup-link").href = r.uri;

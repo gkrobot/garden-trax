@@ -21,7 +21,7 @@
         <p class="hint">Your plant care diary</p>
       </div>
       <form id="step-password" hidden>
-        <label>Username <input name="username" autocomplete="username" autocapitalize="none" required></label>
+        <label>Username <input name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
         <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
         <button type="submit">Continue</button>
         <button type="button" id="to-setup" class="linkish">First time? Set up your login</button>
@@ -42,9 +42,9 @@
       </div>
       <form id="setup-start">
         <p class="hint">Use the username and one-time setup code that were added to the database.</p>
-        <label>Username <input name="username" autocomplete="username" autocapitalize="none" required></label>
-        <label>Setup code <input name="setup_code" autocomplete="off" autocapitalize="none" required></label>
-        <label>Choose a password (12+ characters) <input name="password" type="password" autocomplete="new-password" minlength="12" required></label>
+        <label>Setup code <input name="setup_code" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+        <label>Username <input name="setup_username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+        <label>Choose a password (12+ characters) <input name="setup_password" type="password" autocomplete="new-password" minlength="12" required></label>
         <button type="submit">Continue</button>
         <button type="button" class="secondary" id="setup-cancel1">Back to sign in</button>
       </form>
