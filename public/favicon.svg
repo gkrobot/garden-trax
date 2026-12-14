@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Sprinkle &amp; Sprout">
+  <circle cx="32" cy="32" r="31" fill="#e8f5ea"/>
+  <!-- sprout -->
+  <path d="M32 27 V17" stroke="#3f8a5c" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <path d="M32 19 C23 20 17 15 16 9 C25 8 32 12 32 19 Z" fill="#5fb37c"/>
+  <path d="M32 16 C32 10 38 6 47 7 C47 13 41 17 32 16 Z" fill="#86cf9a"/>
+  <!-- droplet -->
+  <path d="M32 25 C32 25 18 40 18 47.5 A14 14 0 0 0 46 47.5 C46 40 32 25 32 25 Z" fill="#7cc4f0"/>
+  <path d="M25 40 C23.5 42.5 22.5 44.5 22.3 47" stroke="#d9f0ff" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+  <!-- face -->
+  <circle cx="27.5" cy="48" r="1.9" fill="#27465c"/>
+  <circle cx="36.5" cy="48" r="1.9" fill="#27465c"/>
+  <path d="M29.5 52 Q32 54.8 34.5 52" stroke="#27465c" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <circle cx="24" cy="52" r="2.2" fill="#f7a8b8" opacity=".8"/>
+  <circle cx="40" cy="52" r="2.2" fill="#f7a8b8" opacity=".8"/>
+</svg>
