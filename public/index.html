@@ -21,10 +21,9 @@
         <p class="hint">Your plant care diary</p>
       </div>
       <form id="step-password" hidden>
-        <label>Username <input name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+        <label>Username <input name="username" autocomplete="username" required></label>
         <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
         <button type="submit">Continue</button>
-        <button type="button" id="to-setup" class="linkish">First time? Set up your login</button>
       </form>
       <form id="step-code" hidden>
         <p>Enter the 6-digit code from your authenticator app.</p>
@@ -33,30 +32,6 @@
         <button type="button" id="back" class="secondary">Back</button>
       </form>
       <p id="login-error" class="error" role="alert"></p>
-    </section>
-
-    <section id="setup" hidden>
-      <div class="brand-large">
-        <img src="/brand/sprout-mark.svg" alt="" width="96" height="96">
-        <h1>Set up your login</h1>
-      </div>
-      <form id="setup-start">
-        <p class="hint">Use the username and one-time setup code that were added to the database.</p>
-        <label>Setup code <input name="setup_code" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
-        <label>Username <input name="setup_username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
-        <label>Choose a password (12+ characters) <input name="setup_password" type="password" autocomplete="new-password" minlength="12" required></label>
-        <button type="submit">Continue</button>
-        <button type="button" class="secondary" id="setup-cancel1">Back to sign in</button>
-      </form>
-      <form id="setup-confirm" hidden>
-        <p><strong>Add the code to your authenticator.</strong> On an iPhone, tap the button to add it to Passwords. Or copy the key and use Add Verification Code → Enter Setup Key.</p>
-        <p><a id="setup-link" class="button-link" href="#">Add to Passwords</a></p>
-        <p class="key" id="setup-key"></p>
-        <p><button type="button" class="secondary" id="setup-copy">Copy key</button></p>
-        <label>Then enter the 6-digit code it shows <input name="code" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" required></label>
-        <button type="submit">Finish setup</button>
-      </form>
-      <p id="setup-error" class="error" role="alert"></p>
     </section>
 
     <section id="app" hidden>
