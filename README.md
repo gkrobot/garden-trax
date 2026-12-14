@@ -48,7 +48,7 @@ Watering and fertilizing are tracked separately: each has its own history, inter
 
    Usernames are lowercase letters and digits. An approval lasts 24 hours and works once.
 
-6. **Set up the login.** On the sign-in page, tap **First time? Set up your login**. Enter the username and setup code, and choose a password (on an iPhone, Safari can suggest and save a strong one). Then tap **Add to Passwords**, or copy the key and use Add Verification Code → Enter Setup Key in the Passwords app. Finish by entering the 6-digit code it shows. This signs you in.
+6. **Set up the login.** Open your site's **/setup** page (for example `https://garden-trax.<your-account>.workers.dev/setup`). Enter the setup code, the username, and choose a password (on an iPhone, Safari can suggest and save a strong one). Then tap **Add to Passwords**, or copy the key and use Add Verification Code → Enter Setup Key in the Passwords app. Finish by entering the 6-digit code it shows. This signs you in.
 
 7. **Sign in later** with the username, the password, and the current code.
 
@@ -81,7 +81,7 @@ npm test        # schedule math; needs Node 22.18 or newer
 | `src/schedule.ts` | Due dates, pause handling, and status |
 | `src/crypto.ts`, `src/totp.ts` | Password hashing and authenticator codes |
 | `scripts/new-account.mjs` | Optional: makes the SQL for a login from a terminal |
-| `public/` | The single-page app: HTML, CSS, and vanilla JavaScript |
+| `public/` | The single-page app: HTML, CSS, and vanilla JavaScript. `setup.html` and `setup.js` are the first-time login setup, kept off the sign-in page |
 | `public/brand/` | The sprout mark, favicons, and the home screen icon |
 | `migrations/` | D1 schema and starting data, applied in order |
 | `test/` | Unit tests for the schedule math |

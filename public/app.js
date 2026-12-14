@@ -982,7 +982,7 @@ window.addEventListener("hashchange", route);
 // ---------- Session and login ----------
 
 function show(id) {
-  for (const section of ["login", "setup", "app"]) $(`#${section}`).hidden = section !== id;
+  for (const section of ["login", "app"]) $(`#${section}`).hidden = section !== id;
 }
 
 function enterApp() {
@@ -1030,67 +1030,6 @@ $("#step-code").addEventListener("submit", async (event) => {
 $("#back").addEventListener("click", () => {
   $("#step-code").hidden = true;
   $("#step-password").hidden = false;
-});
-
-// ---------- First-time setup ----------
-
-let setupUsername = "";
-
-$("#to-setup").addEventListener("click", () => {
-  $("#login-error").textContent = "";
-  show("setup");
-});
-
-$("#setup-cancel1").addEventListener("click", () => {
-  $("#setup-error").textContent = "";
-  show("login");
-});
-
-$("#setup-start").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  $("#setup-error").textContent = "";
-  try {
-    const r = await api("/api/setup/start", {
-      method: "POST",
-      body: { username: form.setup_username.value, setup_code: form.setup_code.value, password: form.setup_password.value },
-    });
-    setupUsername = form.setup_username.value.trim().toLowerCase();
-    $("#setup-key").textContent = r.secret.match(/.{1,4}/g).join(" ");
-    $("#setup-key").dataset.raw = r.secret;
-    $("#setup-link").href = r.uri;
-    form.hidden = true;
-    $("#setup-confirm").hidden = false;
-  } catch (err) {
-    $("#setup-error").textContent = err.message;
-  }
-});
-
-$("#setup-copy").addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText($("#setup-key").dataset.raw);
-    toast("Key copied");
-  } catch {
-    toast("Press and hold the key to copy it");
-  }
-});
-
-$("#setup-confirm").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  $("#setup-error").textContent = "";
-  try {
-    await api("/api/setup/confirm", { method: "POST", body: { username: setupUsername, code: form.code.value } });
-    form.reset();
-    $("#setup-start").reset();
-    enterApp();
-  } catch (err) {
-    $("#setup-error").textContent = err.message;
-    if (/expired/.test(err.message)) {
-      form.hidden = true;
-      $("#setup-start").hidden = false;
-    }
-  }
 });
 
 async function boot() {
