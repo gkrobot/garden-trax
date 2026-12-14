@@ -14,12 +14,13 @@
 
 ## Features
 
-- **Overview:** every plant with its watering and fertilizing status (overdue, due soon, OK, or paused) and a one-tap "Watered today" / "Fertilized today". Filter by place or show only what needs attention. Plants that share a fertilizer mix are grouped into batches.
-- **Log care:** water or fertilize several plants at once, on any date.
+- **Overview:** every plant with its watering and fertilizing status (overdue, due soon, OK, or paused) and a one-tap "Watered today" / "Fertilized today". Filter by place or show only what needs attention.
+- **Log multiple:** water or fertilize several plants at once, on any date. Each plant's own page logs one plant, with an optional note.
 - **Plant pages:** status for each kind of care, care notes (light, soil, pruning, fertilizer mix), the pauses that apply, and the plant's full history. There's a spot reserved for photos.
 - **History:** every watering and fertilizing, filterable by plant and type. Edit or delete any entry.
 - **Pauses:** "not watering" and "not fertilizing" windows, set independently, for all plants or chosen ones, with an optional yearly repeat (for example, winter dormancy).
-- **Backup:** download everything as JSON and restore it later. Restoring adds or updates items by ID.
+- **Batches:** plants that share a fertilizer recipe (ratio, form, strength) grouped together, with one tap to log the due ones.
+- **Backup:** download everything as JSON and restore it later. Restoring adds or updates items by ID. **Full reset** deletes everything not in the chosen backup file (type RESET to confirm).
 
 Watering and fertilizing are tracked separately: each has its own history, interval, and status.
 

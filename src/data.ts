@@ -410,6 +410,7 @@ export async function exportData(db: D1Database): Promise<Result> {
 }
 
 // Adds or updates plants, events, and pauses by ID. Safe to run more than once.
+// With body.replace === true it is a full reset: anything not in the backup is deleted first.
 // Everything runs in one batch, so a bad row changes nothing.
 export async function importData(db: D1Database, body: Json): Promise<Result> {
   if (body.format !== BACKUP_FORMAT || body.version !== 1) {
@@ -425,6 +426,18 @@ export async function importData(db: D1Database, body: Json): Promise<Result> {
 
   const now = new Date().toISOString();
   const statements: D1PreparedStatement[] = [];
+  const replace = body.replace === true;
+
+  if (replace) {
+    // Ids are passed as one JSON list, so the number of rows can't hit SQLite's variable limit.
+    // Children go first so the plant deletes don't trip the foreign keys.
+    const ids = (rows: Json[]) => JSON.stringify(rows.map((r) => r?.id).filter((id) => typeof id === "string"));
+    statements.push(
+      db.prepare("DELETE FROM care_events WHERE id NOT IN (SELECT value FROM json_each(?))").bind(ids(events)),
+      db.prepare("DELETE FROM pauses WHERE id NOT IN (SELECT value FROM json_each(?))").bind(ids(pauses)),
+      db.prepare("DELETE FROM plants WHERE id NOT IN (SELECT value FROM json_each(?))").bind(ids(plants)),
+    );
+  }
 
   for (const p of plants) {
     const id = backupId(p?.id);
@@ -484,8 +497,9 @@ export async function importData(db: D1Database, body: Json): Promise<Result> {
     );
   }
 
+  let results: D1Result[];
   try {
-    await db.batch(statements);
+    results = await db.batch(statements);
   } catch (err) {
     if (isUniqueViolation(err)) return bad("a plant name in the backup is already used by a different plant");
     if (err instanceof Error && /FOREIGN KEY constraint failed/i.test(err.message)) {
@@ -493,8 +507,18 @@ export async function importData(db: D1Database, body: Json): Promise<Result> {
     }
     throw err;
   }
+  const removed = (i: number) => (replace ? (results[i]?.meta?.changes ?? 0) : 0);
   return {
     status: 200,
-    body: { ok: true, plants: plants.length, events: events.length, pauses: pauses.length },
+    body: {
+      ok: true,
+      plants: plants.length,
+      events: events.length,
+      pauses: pauses.length,
+      replaced: replace,
+      removed_plants: removed(2),
+      removed_events: removed(0),
+      removed_pauses: removed(1),
+    },
   };
 }
