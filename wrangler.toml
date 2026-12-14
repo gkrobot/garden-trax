@@ -17,3 +17,21 @@ migrations_dir = "migrations"
 
 # Preview builds use the same database as production.
 [previews]
+
+# Fixed "dev" Worker: garden-trax-dev.<subdomain>.workers.dev (deploy with --env dev).
+# Bindings are not inherited, so they are repeated here. It shares the production
+# database, so the same logins work; changes made on dev change real data.
+# Add its own SESSION_SECRET: wrangler secret put SESSION_SECRET --env dev
+[env.dev]
+name = "garden-trax-dev"
+
+[env.dev.assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[[env.dev.d1_databases]]
+binding = "DB"
+database_name = "garden-trax"
+database_id = "b9cf073e-044c-4a87-8f97-e2f0267fff16"
+migrations_dir = "migrations"
