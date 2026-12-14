@@ -181,46 +181,6 @@ function careRow(p, kind, refresh) {
   );
 }
 
-function batchCards(plants, refresh) {
-  const groups = new Map();
-  for (const p of plants) {
-    const c = p.fertilize;
-    if (c.status !== "overdue" && c.status !== "soon") continue;
-    if (!p.fert_ratio && !p.fert_form && !p.fert_strength) continue;
-    const key = [p.fert_ratio, p.fert_form, p.fert_strength].join("|");
-    if (!groups.has(key)) groups.set(key, { recipe: [p.fert_ratio, p.fert_form, p.fert_strength].filter(Boolean).join(" · "), plants: [] });
-    groups.get(key).plants.push(p);
-  }
-  if (groups.size === 0) return [];
-  const cards = [...groups.values()].map((g) =>
-    h(
-      "div",
-      { class: "card batch" },
-      h("h3", {}, g.recipe),
-      h("p", { class: "hint" }, "One mix covers these plants:"),
-      h("p", {}, g.plants.flatMap((p, i) => [i > 0 ? ", " : null, h("a", { href: `#/plant/${p.id}` }, p.name)])),
-      h(
-        "div",
-        { class: "actions" },
-        h(
-          "button",
-          {
-            type: "button",
-            class: "small kind-fertilize",
-            onclick: guarded(async () => {
-              await logCare(g.plants.map((p) => p.id), "fertilize", todayIso());
-              toast(`Fertilized ${plural(g.plants.length, "plant")}`);
-              await refresh();
-            }),
-          },
-          "Fertilized all today",
-        ),
-      ),
-    ),
-  );
-  return [h("h2", {}, "Fertilizer batches due now"), ...cards];
-}
-
 async function viewOverview() {
   const root = h("div");
   async function draw() {
@@ -235,7 +195,6 @@ async function viewOverview() {
 
     setChildren(root, 
       h("div", { class: "summary-grid" }, KINDS.map((k) => summaryCard(k, plants))),
-      ...batchCards(plants, draw),
       h(
         "div",
         { class: "page-head" },
@@ -289,6 +248,73 @@ async function viewOverview() {
             h("span", { class: "plant-go", "aria-hidden": "true" }, "›"),
           ),
           KINDS.map((k) => careRow(p, k, draw)),
+        ),
+      ),
+    );
+  }
+  await draw();
+  return root;
+}
+
+// ---------- Fertilizer batches ----------
+
+// Plants with the same ratio, form and strength can be fed from one mix.
+async function viewBatches() {
+  const root = h("div");
+  async function draw() {
+    const { plants } = await api(`/api/plants?today=${todayIso()}`);
+    const groups = new Map();
+    for (const p of plants) {
+      if (!p.fert_ratio && !p.fert_form && !p.fert_strength) continue;
+      const key = [p.fert_ratio, p.fert_form, p.fert_strength].join("|");
+      if (!groups.has(key)) groups.set(key, { recipe: [p.fert_ratio, p.fert_form, p.fert_strength].filter(Boolean).join(" · "), plants: [] });
+      groups.get(key).plants.push(p);
+    }
+    const isDue = (p) => p.fertilize.status === "overdue" || p.fertilize.status === "soon";
+    const list = [...groups.values()]
+      .map((g) => ({ ...g, due: g.plants.filter(isDue), plants: [...g.plants].sort((a, b) => Number(isDue(b)) - Number(isDue(a)) || a.name.localeCompare(b.name)) }))
+      .sort((a, b) => b.due.length - a.due.length || a.recipe.localeCompare(b.recipe));
+
+    setChildren(
+      root,
+      h("h2", {}, "Fertilizer batches"),
+      h("p", { class: "hint" }, "Plants that share a recipe can be fed from one mix. Plants due or due soon are listed first."),
+      list.length === 0 ? h("p", { class: "hint" }, "No plants have a fertilizer recipe yet. Add one on a plant's Edit page.") : null,
+      list.map((g) =>
+        h(
+          "div",
+          { class: `card batch${g.due.length > 0 ? " batch-due" : ""}` },
+          h("div", { class: "batch-head" }, h("h3", {}, g.recipe), g.due.length > 0 ? chip("soon", `${g.due.length} due`) : chip("ok", "None due")),
+          h(
+            "div",
+            { class: "batch-plants" },
+            g.plants.map((p) =>
+              h(
+                "div",
+                { class: `batch-plant status-${p.fertilize.status}` },
+                h("a", { class: "plant-link", href: `#/plant/${p.id}` }, p.name),
+                h("span", { class: "care-due" }, shortDue(p.fertilize)),
+              ),
+            ),
+          ),
+          h(
+            "div",
+            { class: "actions" },
+            h(
+              "button",
+              {
+                type: "button",
+                class: "small kind-fertilize",
+                disabled: g.due.length === 0,
+                onclick: guarded(async () => {
+                  await logCare(g.due.map((p) => p.id), "fertilize", todayIso());
+                  toast(`Fertilized ${plural(g.due.length, "plant")}`);
+                  await draw();
+                }),
+              },
+              g.due.length === 0 ? "Nothing due" : `✓ Fertilized ${plural(g.due.length, "due plant")} today`,
+            ),
+          ),
         ),
       ),
     );
@@ -977,6 +1003,70 @@ async function viewBackup() {
       h("p", {}, restore),
       status,
     ),
+    resetCard(),
+  );
+}
+
+// Full reset: delete everything, then load the backup. Needs a file and the word RESET.
+function resetCard() {
+  const status = h("p", { class: "status", role: "status" });
+  let backup = null;
+  const file = h("input", { type: "file", accept: "application/json,.json", onchange: () => load() });
+  const confirmWord = h("input", { placeholder: "RESET", autocomplete: "off", autocapitalize: "characters", oninput: () => refreshButton() });
+  const summary = h("p", { class: "hint" });
+  const go = h(
+    "button",
+    {
+      type: "button",
+      class: "danger-solid",
+      disabled: true,
+      onclick: guarded(async () => {
+        if (!backup) return;
+        if (!confirm("Delete everything in the app and restore only what is in this file?")) return;
+        try {
+          const r = await api("/api/import", { method: "POST", body: { ...backup, replace: true } });
+          status.textContent = `Reset done. Restored ${plural(r.plants, "plant")}, ${plural(r.events, "care entry", "care entries")} and ${plural(r.pauses, "pause")}. Removed ${plural(r.removed_plants, "plant")}, ${plural(r.removed_events, "care entry", "care entries")} and ${plural(r.removed_pauses, "pause")} that weren't in the file.`;
+          file.value = "";
+          confirmWord.value = "";
+          backup = null;
+          summary.textContent = "";
+        } catch (err) {
+          status.textContent = `Nothing was changed. ${err.message}`;
+        }
+        refreshButton();
+      }),
+    },
+    "Delete everything and restore",
+  );
+  function refreshButton() {
+    go.disabled = !backup || confirmWord.value.trim() !== "RESET";
+  }
+  async function load() {
+    backup = null;
+    summary.textContent = "";
+    status.textContent = "";
+    if (file.files.length > 0) {
+      try {
+        const body = JSON.parse(await file.files[0].text());
+        if (!Array.isArray(body.plants) || !Array.isArray(body.events) || !Array.isArray(body.pauses)) throw new Error("That isn't a Sprinkle & Sprout backup.");
+        backup = body;
+        summary.textContent = `This file has ${plural(body.plants.length, "plant")}, ${plural(body.events.length, "care entry", "care entries")} and ${plural(body.pauses.length, "pause")}. Anything in the app that isn't in the file will be deleted.`;
+      } catch (err) {
+        status.textContent = err instanceof SyntaxError ? "That file isn't valid JSON." : err.message;
+      }
+    }
+    refreshButton();
+  }
+  return h(
+    "div",
+    { class: "card reset-card" },
+    h("h3", {}, "Full reset from a backup"),
+    h("p", { class: "hint" }, "Deletes every plant, care entry and pause, then loads the backup file. Use it to undo a mess. Download a backup of the current data first if you might want it back. Logins are not touched."),
+    field("Backup file to restore", file),
+    summary,
+    field("Type RESET to confirm", confirmWord),
+    h("p", {}, go),
+    status,
   );
 }
 
@@ -986,6 +1076,7 @@ const views = {
   overview: viewOverview,
   log: viewLog,
   history: viewHistory,
+  batches: viewBatches,
   pauses: viewPauses,
   backup: viewBackup,
   plant: viewPlant,

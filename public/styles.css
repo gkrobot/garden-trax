@@ -195,3 +195,20 @@ input, select, textarea { font-size: 16px !important; }
 .event-note { margin: 0; overflow-wrap: anywhere; }
 .row-actions { display: flex; flex: none; gap: 0.35rem; align-items: center; }
 .row-actions button.danger { padding: 0.3rem 0.8rem; }
+
+/* Fertilizer batches tab */
+.batch-head { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; margin-bottom: 0.4rem; }
+.batch-head h3 { margin: 0; }
+.batch-due { border-left-color: var(--fert); }
+.batch:not(.batch-due) { border-left-color: var(--line); }
+.batch-plants { display: grid; gap: 0.2rem; }
+.batch-plant { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; padding: 0.35rem 0; border-top: 1px solid var(--line); }
+.batch-plant:first-child { border-top: none; }
+.batch-plant .care-due { font-size: 0.88rem; text-align: right; }
+.batch-plant.status-ok .care-due, .batch-plant.status-paused .care-due { font-weight: 600; }
+
+/* Full reset */
+.reset-card { border: 2px solid var(--bad-soft); }
+.reset-card h3 { color: var(--bad); }
+button.danger-solid { background: var(--bad); }
+button.danger-solid:hover:not(:disabled) { background: #b9425a; }
