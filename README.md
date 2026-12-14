@@ -95,3 +95,5 @@ npm test        # schedule math; needs Node 22.18 or newer
 - `[env.dev]` defines a fixed `garden-trax-dev` Worker on the same database, so the same logins work. Give it its own `SESSION_SECRET` (`npx wrangler secret put SESSION_SECRET --env dev`, or in the dashboard on that Worker). In Cloudflare > Settings > Build, set the non-production branch command to `npx wrangler preview --env dev` (or `npx wrangler deploy --env dev`).
 - The "today" used for due dates comes from the browser, so it matches your local day.
 - `migrations/0002_seed_plants.sql` is your spreadsheet data as of 2026-12-14. Vinca's last watering was a `=TODAY()` formula in the spreadsheet, so it's seeded as 2026-12-14.
+
+<!-- dev build trigger -->
