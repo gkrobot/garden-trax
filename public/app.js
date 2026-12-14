@@ -326,37 +326,40 @@ function eventRow(ev, { showPlant, refresh }) {
       h("button", { type: "button", class: "small secondary", onclick: () => (editor.hidden = true) }, "Cancel"),
     ),
   );
+  const eventLine = h("div", { class: "event-line" }, kindChip(ev.kind), h("strong", {}, fmtDate(ev.done_on)));
   return h(
     "div",
     { class: "row" },
     h(
       "div",
-      { class: "row-main event-main" },
+      { class: "event-main" },
+      // Line 1: the plant (or the date, on a plant's own page) with Edit and Delete on the right.
       h(
         "div",
-        { class: "event-info" },
-        h("div", { class: "event-line" }, kindChip(ev.kind), h("strong", {}, fmtDate(ev.done_on))),
-        showPlant ? h("a", { class: "plant-link", href: `#/plant/${ev.plant_id}` }, ev.plant_name) : null,
-        ev.notes ? h("span", { class: "hint event-note" }, ev.notes) : null,
-      ),
-      h(
-        "div",
-        { class: "row-actions" },
-        h("button", { type: "button", class: "small secondary", onclick: () => (editor.hidden = !editor.hidden) }, "Edit"),
+        { class: "event-top" },
+        showPlant ? h("a", { class: "plant-link", href: `#/plant/${ev.plant_id}` }, ev.plant_name) : eventLine,
         h(
-          "button",
-          {
-            type: "button",
-            class: "small danger",
-            onclick: guarded(async () => {
-              if (!confirm("Delete this entry?")) return;
-              await api(`/api/events/${ev.id}`, { method: "DELETE" });
-              await refresh();
-            }),
-          },
-          "Delete",
+          "div",
+          { class: "row-actions" },
+          h("button", { type: "button", class: "small secondary", onclick: () => (editor.hidden = !editor.hidden) }, "Edit"),
+          h(
+            "button",
+            {
+              type: "button",
+              class: "small danger",
+              onclick: guarded(async () => {
+                if (!confirm("Delete this entry?")) return;
+                await api(`/api/events/${ev.id}`, { method: "DELETE" });
+                await refresh();
+              }),
+            },
+            "Delete",
+          ),
         ),
       ),
+      // Line 2: what was done and when.
+      showPlant ? eventLine : null,
+      ev.notes ? h("span", { class: "hint event-note" }, ev.notes) : null,
     ),
     editor,
   );
