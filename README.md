@@ -38,7 +38,7 @@ Watering and fertilizing are tracked separately: each has its own history, inter
 
 3. **Set the Worker secret.** In the Worker, go to Settings → Variables and Secrets, and add `SESSION_SECRET` as a **Secret**: a long random string used to sign cookies.
 
-4. **Deploy.** Connect the Worker to this repository. Cloudflare builds from the `main` branch.
+4. **Deploy.** Connect the Worker to this repository (Worker → Settings → Builds). Cloudflare builds from the `main` branch each time something is merged into it.
 
 5. **Approve each person.** This is not an open app: only usernames you approve can create a login. In the D1 Console, run one line per person, with a one-time setup code you make up (12+ characters):
 
