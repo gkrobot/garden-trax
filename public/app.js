@@ -143,25 +143,40 @@ function summaryCard(kind, plants) {
   return h("div", { class: "card summary" }, h("h3", {}, `${KIND[kind].icon} ${KIND[kind].noun}`), h("div", { class: "chips" }, chips.length ? chips : h("span", { class: "hint" }, "Nothing scheduled")));
 }
 
+// Short status for the plant tiles: the full due date lives on the plant page.
+function shortDue(c) {
+  if (c.status === "none") return "No schedule";
+  if (c.status === "paused") return `Paused until ${fmtDate(c.paused_until)}`;
+  if (c.days_until < 0) return `Overdue by ${plural(-c.days_until, "day")}`;
+  if (c.days_until === 0) return "Due today";
+  if (c.days_until === 1) return "Due tomorrow";
+  return `Due in ${c.days_until} days`;
+}
+
+// One line per kind: status text on the left, the action button on the right.
 function careRow(p, kind, refresh) {
   const c = p[kind];
   return h(
     "div",
     { class: "care-row" },
-    chip(c.status, `${KIND[kind].icon} ${STATUS_LABEL[c.status]}`),
-    h("span", { class: "care-text" }, dueText(c)),
+    h(
+      "div",
+      { class: `care-status status-${c.status}` },
+      h("span", { class: "care-kind" }, `${KIND[kind].icon} ${KIND[kind].verb}`),
+      h("span", { class: "care-due" }, shortDue(c)),
+    ),
     h(
       "button",
       {
         type: "button",
-        class: `small kind-${kind}`,
+        class: `small care-button kind-${kind}`,
         onclick: guarded(async () => {
           await logCare([p.id], kind, todayIso());
           toast(`${KIND[kind].done} ${p.name}`);
           await refresh();
         }),
       },
-      `${KIND[kind].done} today`,
+      `✓ ${KIND[kind].done}`,
     ),
   );
 }
@@ -219,7 +234,7 @@ async function viewOverview() {
       .sort((a, b) => urgency(a) - urgency(b) || a.name.localeCompare(b.name));
 
     setChildren(root, 
-      h("div", { class: "grid-2" }, KINDS.map((k) => summaryCard(k, plants))),
+      h("div", { class: "summary-grid" }, KINDS.map((k) => summaryCard(k, plants))),
       ...batchCards(plants, draw),
       h(
         "div",
@@ -267,7 +282,12 @@ async function viewOverview() {
         h(
           "div",
           { class: "card plant-card" },
-          h("div", { class: "plant-head" }, h("h3", {}, h("a", { href: `#/plant/${p.id}` }, p.name)), p.location ? h("span", { class: "chip chip-tag" }, p.location) : null),
+          h(
+            "div",
+            { class: "plant-head" },
+            h("div", {}, h("h3", {}, h("a", { href: `#/plant/${p.id}` }, p.name)), p.location ? h("p", { class: "plant-place" }, p.location) : null),
+            h("span", { class: "plant-go", "aria-hidden": "true" }, "›"),
+          ),
           KINDS.map((k) => careRow(p, k, draw)),
         ),
       ),
@@ -418,7 +438,7 @@ async function viewPlant(id, sub) {
     ].filter(([, v]) => v);
 
     setChildren(root, 
-      h("p", {}, h("a", { href: "#/overview" }, "← All plants")),
+      h("a", { class: "back-link", href: "#/overview" }, h("span", { class: "back-arrow", "aria-hidden": "true" }, "‹"), "All plants"),
       h(
         "div",
         { class: "page-head" },
