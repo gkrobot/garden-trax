@@ -373,12 +373,14 @@ function pauseSummary(p) {
 function statusCard(plant, kind, refresh) {
   const c = plant[kind];
   const otherDate = h("input", { type: "date", value: todayIso(), max: todayIso() });
+  const note = h("input", { maxlength: "200", placeholder: "e.g. extra water, new pot" });
   return h(
     "div",
     { class: "card" },
     h("h3", {}, `${KIND[kind].icon} ${KIND[kind].noun}`),
     h("p", { class: "big-status" }, chip(c.status), " ", dueText(c)),
     h("p", { class: "hint" }, `${lastText(c)}${c.every_days ? ` · every ${plural(c.every_days, "day")}` : ""}`),
+    field("Note (optional)", note),
     h(
       "div",
       { class: "actions" },
@@ -388,7 +390,7 @@ function statusCard(plant, kind, refresh) {
           type: "button",
           class: `small kind-${kind}`,
           onclick: guarded(async () => {
-            await logCare([plant.id], kind, todayIso());
+            await logCare([plant.id], kind, todayIso(), note.value.trim());
             toast(`${KIND[kind].done} ${plant.name}`);
             await refresh();
           }),
@@ -406,7 +408,7 @@ function statusCard(plant, kind, refresh) {
           type: "button",
           class: "small secondary",
           onclick: guarded(async () => {
-            await logCare([plant.id], kind, otherDate.value);
+            await logCare([plant.id], kind, otherDate.value, note.value.trim());
             toast(`Logged ${KIND[kind].done.toLowerCase()} on ${fmtDate(otherDate.value)}`);
             await refresh();
           }),
@@ -629,8 +631,8 @@ async function viewLog() {
       count === 0 ? "Choose plants" : `Log ${KIND[kind].done.toLowerCase()} for ${plural(count, "plant")}`,
     );
     setChildren(root, 
-      h("h2", {}, "Log care"),
-      h("p", { class: "hint" }, "Water or feed several plants at once. Watering and fertilizing are logged separately."),
+      h("h2", {}, "Log care for multiple plants"),
+      h("p", { class: "hint" }, "Tick the plants you cared for and log them all in one go. To log just one plant, use its own page. Watering and fertilizing are logged separately."),
       h(
         "div",
         { class: "kind-switch" },
@@ -684,7 +686,7 @@ async function viewLog() {
           ),
         ),
       ),
-      plants.length === 0 ? h("p", { class: "hint" }, "Add a plant on the Overview page first.") : null,
+      plants.length === 0 ? h("p", { class: "hint" }, "Add a plant on the Overview page first.") : h("p", { class: "hint", role: "status" }, `${count} of ${plural(plants.length, "plant")} selected`),
       submit,
     );
   }
