@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#e8f5ea">
+  <title>Sprinkle &amp; Sprout</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="icon" href="/brand/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="/brand/favicon-192.png" type="image/png" sizes="192x192">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+</head>
+<body>
+  <main>
+    <section id="login" hidden>
+      <div class="brand-large">
+        <img src="/brand/sprout-mark.svg" alt="" width="96" height="96">
+        <h1>Sprinkle &amp; Sprout</h1>
+        <p class="hint">Your plant care diary</p>
+      </div>
+      <form id="step-password" hidden>
+        <label>Username <input name="username" autocomplete="username" autocapitalize="none" required></label>
+        <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+        <button type="submit">Continue</button>
+      </form>
+      <form id="step-code" hidden>
+        <p>Enter the 6-digit code from your authenticator app.</p>
+        <label>Authenticator code <input name="code" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" required></label>
+        <button type="submit">Sign in</button>
+        <button type="button" id="back" class="secondary">Back</button>
+      </form>
+      <p id="login-error" class="error" role="alert"></p>
+    </section>
+
+    <section id="app" hidden>
+      <header class="topbar">
+        <a class="brand" href="#/overview">
+          <img src="/brand/sprout-mark.svg" alt="" width="40" height="40">
+          <span>Sprinkle &amp; Sprout</span>
+        </a>
+        <button id="logout" type="button" class="secondary">Sign out</button>
+      </header>
+      <nav id="nav" aria-label="Sections">
+        <a href="#/overview" data-tab="overview">Overview</a>
+        <a href="#/log" data-tab="log">Log care</a>
+        <a href="#/history" data-tab="history">History</a>
+        <a href="#/pauses" data-tab="pauses">Pauses</a>
+        <a href="#/backup" data-tab="backup">Backup</a>
+      </nav>
+      <div id="view"></div>
+    </section>
+  </main>
+  <script src="/app.js" defer></script>
+</body>
+</html>

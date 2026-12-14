@@ -1,0 +1,22 @@
+{
+  "name": "garden-trax",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/*.test.ts\"",
+    "db:migrate:local": "wrangler d1 migrations apply garden-trax --local",
+    "db:migrate:remote": "wrangler d1 migrations apply garden-trax --remote"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261211.1",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.173.1"
+  }
+}

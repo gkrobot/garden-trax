@@ -1,0 +1,1045 @@
+// Sprinkle & Sprout front end. Everything is rendered with DOM nodes and text, never innerHTML.
+const $ = (sel) => document.querySelector(sel);
+
+const KIND = {
+  water: { icon: "💧", noun: "Watering", done: "Watered", verb: "Water" },
+  fertilize: { icon: "🌱", noun: "Fertilizing", done: "Fertilized", verb: "Fertilize" },
+};
+const KINDS = Object.keys(KIND);
+const STATUS_LABEL = { overdue: "Overdue", soon: "Due soon", ok: "OK", paused: "Paused", none: "No schedule" };
+
+// ---------- Helpers ----------
+
+// h("div", { class: "x", onclick: fn }, child, "text", ...) builds an element. Strings become text nodes.
+function h(tag, props = {}, ...children) {
+  const el = document.createElement(tag);
+  let value;
+  for (const [key, val] of Object.entries(props)) {
+    if (val === undefined || val === null || val === false) continue;
+    if (key === "class") el.className = val;
+    else if (key === "value") value = val; // set after children, so <select> options exist
+    else if (key.startsWith("on")) el.addEventListener(key.slice(2), val);
+    else if (key === "checked" || key === "disabled" || key === "hidden") el[key] = val;
+    else el.setAttribute(key, val === true ? "" : val);
+  }
+  el.append(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
+  if (value !== undefined) el.value = value;
+  return el;
+}
+
+// Replaces an element's children. Arrays are flattened and null/false entries skipped, as in h().
+function setChildren(el, ...children) {
+  el.replaceChildren(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
+}
+
+async function api(path, options = {}) {
+  const res = await fetch(path, {
+    method: options.method ?? "GET",
+    headers: options.body ? { "Content-Type": "application/json" } : {},
+    body: options.body ? JSON.stringify(options.body) : undefined,
+    credentials: "same-origin",
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || "request failed"), { status: res.status });
+  return data;
+}
+
+function todayIso() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function dayDiff(from, to) {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+function fmtDate(iso) {
+  if (!iso) return "";
+  const sameYear = iso.slice(0, 4) === todayIso().slice(0, 4);
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: sameYear ? undefined : "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function plural(n, one, many = `${one}s`) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+function toast(message) {
+  const t = h("div", { class: "toast", role: "status" }, message);
+  document.body.append(t);
+  setTimeout(() => t.remove(), 2400);
+}
+
+function dueText(c) {
+  if (c.status === "none") return "No schedule set";
+  if (c.status === "paused") return `Paused until ${fmtDate(c.paused_until)}${c.pause_reason ? ` (${c.pause_reason})` : ""}`;
+  if (c.days_until < 0) return `Overdue by ${plural(-c.days_until, "day")}`;
+  if (c.days_until === 0) return "Due today";
+  if (c.days_until === 1) return "Due tomorrow";
+  return `Due in ${c.days_until} days · ${fmtDate(c.next_due)}`;
+}
+
+function lastText(c) {
+  if (!c.last_on) return "Never logged";
+  const ago = dayDiff(c.last_on, todayIso());
+  return `Last ${fmtDate(c.last_on)}${ago > 0 ? ` (${plural(ago, "day")} ago)` : ago === 0 ? " (today)" : ""}`;
+}
+
+function chip(status, label) {
+  return h("span", { class: `chip chip-${status}` }, label ?? STATUS_LABEL[status]);
+}
+
+function kindChip(kind) {
+  return h("span", { class: `chip chip-kind-${kind}` }, `${KIND[kind].icon} ${KIND[kind].done}`);
+}
+
+function field(label, control) {
+  return h("label", {}, label, control);
+}
+
+function datalist(id, options) {
+  return h("datalist", { id }, options.map((o) => h("option", { value: o })));
+}
+
+// Disables a button while an async action runs, and shows errors as a toast.
+function guarded(fn) {
+  return async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      await fn();
+    } catch (err) {
+      toast(err.message);
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+
+async function logCare(plantIds, kind, doneOn, notes = "") {
+  await api("/api/events", { method: "POST", body: { plant_ids: plantIds, kind, done_on: doneOn, notes } });
+}
+
+// ---------- Overview ----------
+
+const overviewFilter = { location: "", attentionOnly: false };
+
+function urgency(p) {
+  const days = KINDS.filter((k) => p[k].status !== "paused" && p[k].status !== "none").map((k) => p[k].days_until);
+  return days.length > 0 ? Math.min(...days) : Infinity;
+}
+
+function summaryCard(kind, plants) {
+  const counts = { overdue: 0, soon: 0, ok: 0, paused: 0 };
+  for (const p of plants) if (p[kind].status in counts) counts[p[kind].status]++;
+  const chips = Object.keys(counts)
+    .filter((s) => counts[s] > 0)
+    .map((s) => chip(s, `${counts[s]} ${STATUS_LABEL[s].toLowerCase()}`));
+  return h("div", { class: "card summary" }, h("h3", {}, `${KIND[kind].icon} ${KIND[kind].noun}`), h("div", { class: "chips" }, chips.length ? chips : h("span", { class: "hint" }, "Nothing scheduled")));
+}
+
+function careRow(p, kind, refresh) {
+  const c = p[kind];
+  return h(
+    "div",
+    { class: "care-row" },
+    chip(c.status, `${KIND[kind].icon} ${STATUS_LABEL[c.status]}`),
+    h("span", { class: "care-text" }, dueText(c)),
+    h(
+      "button",
+      {
+        type: "button",
+        class: `small kind-${kind}`,
+        onclick: guarded(async () => {
+          await logCare([p.id], kind, todayIso());
+          toast(`${KIND[kind].done} ${p.name}`);
+          await refresh();
+        }),
+      },
+      `${KIND[kind].done} today`,
+    ),
+  );
+}
+
+function batchCards(plants, refresh) {
+  const groups = new Map();
+  for (const p of plants) {
+    const c = p.fertilize;
+    if (c.status !== "overdue" && c.status !== "soon") continue;
+    if (!p.fert_ratio && !p.fert_form && !p.fert_strength) continue;
+    const key = [p.fert_ratio, p.fert_form, p.fert_strength].join("|");
+    if (!groups.has(key)) groups.set(key, { recipe: [p.fert_ratio, p.fert_form, p.fert_strength].filter(Boolean).join(" · "), plants: [] });
+    groups.get(key).plants.push(p);
+  }
+  if (groups.size === 0) return [];
+  const cards = [...groups.values()].map((g) =>
+    h(
+      "div",
+      { class: "card batch" },
+      h("h3", {}, g.recipe),
+      h("p", { class: "hint" }, "One mix covers these plants:"),
+      h("p", {}, g.plants.flatMap((p, i) => [i > 0 ? ", " : null, h("a", { href: `#/plant/${p.id}` }, p.name)])),
+      h(
+        "div",
+        { class: "actions" },
+        h(
+          "button",
+          {
+            type: "button",
+            class: "small kind-fertilize",
+            onclick: guarded(async () => {
+              await logCare(g.plants.map((p) => p.id), "fertilize", todayIso());
+              toast(`Fertilized ${plural(g.plants.length, "plant")}`);
+              await refresh();
+            }),
+          },
+          "Fertilized all today",
+        ),
+      ),
+    ),
+  );
+  return [h("h2", {}, "Fertilizer batches due now"), ...cards];
+}
+
+async function viewOverview() {
+  const root = h("div");
+  async function draw() {
+    const { plants } = await api(`/api/plants?today=${todayIso()}`);
+    const locations = [...new Set(plants.map((p) => p.location).filter(Boolean))].sort();
+    if (!locations.includes(overviewFilter.location)) overviewFilter.location = "";
+
+    const shown = plants
+      .filter((p) => !overviewFilter.location || p.location === overviewFilter.location)
+      .filter((p) => !overviewFilter.attentionOnly || KINDS.some((k) => p[k].status === "overdue" || p[k].status === "soon"))
+      .sort((a, b) => urgency(a) - urgency(b) || a.name.localeCompare(b.name));
+
+    setChildren(root, 
+      h("div", { class: "grid-2" }, KINDS.map((k) => summaryCard(k, plants))),
+      ...batchCards(plants, draw),
+      h(
+        "div",
+        { class: "page-head" },
+        h("h2", {}, `Plants (${plants.length})`),
+        h("a", { href: "#/plant/new" }, h("button", { type: "button", class: "small" }, "+ Add plant")),
+      ),
+      h(
+        "div",
+        { class: "toolbar" },
+        locations.length > 1
+          ? field(
+              "Place",
+              h(
+                "select",
+                {
+                  value: overviewFilter.location,
+                  onchange: (e) => {
+                    overviewFilter.location = e.target.value;
+                    draw();
+                  },
+                },
+                h("option", { value: "" }, "Everywhere"),
+                locations.map((l) => h("option", { value: l }, l)),
+              ),
+            )
+          : null,
+        h(
+          "label",
+          { class: "inline" },
+          h("input", {
+            type: "checkbox",
+            checked: overviewFilter.attentionOnly,
+            onchange: (e) => {
+              overviewFilter.attentionOnly = e.target.checked;
+              draw();
+            },
+          }),
+          "Needs attention only",
+        ),
+      ),
+      plants.length === 0 ? h("p", { class: "hint" }, "No plants yet. Add your first one!") : null,
+      shown.length === 0 && plants.length > 0 ? h("p", { class: "hint" }, "Nothing needs attention right now. 🌿") : null,
+      shown.map((p) =>
+        h(
+          "div",
+          { class: "card plant-card" },
+          h("div", { class: "plant-head" }, h("h3", {}, h("a", { href: `#/plant/${p.id}` }, p.name)), p.location ? h("span", { class: "chip chip-tag" }, p.location) : null),
+          KINDS.map((k) => careRow(p, k, draw)),
+        ),
+      ),
+    );
+  }
+  await draw();
+  return root;
+}
+
+// ---------- Plant page ----------
+
+function eventRow(ev, { showPlant, refresh }) {
+  const date = h("input", { type: "date", value: ev.done_on, required: true });
+  const kind = h("select", { value: ev.kind }, KINDS.map((k) => h("option", { value: k }, KIND[k].done)));
+  const notes = h("input", { value: ev.notes, maxlength: "200", placeholder: "Optional note" });
+  const editor = h(
+    "div",
+    { hidden: true },
+    h("div", { class: "editor" }, field("Date", date), field("Type", kind), field("Note", notes)),
+    h(
+      "div",
+      { class: "actions" },
+      h(
+        "button",
+        {
+          type: "button",
+          class: "small",
+          onclick: guarded(async () => {
+            await api(`/api/events/${ev.id}`, { method: "PUT", body: { done_on: date.value, kind: kind.value, notes: notes.value } });
+            toast("Updated");
+            await refresh();
+          }),
+        },
+        "Save",
+      ),
+      h("button", { type: "button", class: "small secondary", onclick: () => (editor.hidden = true) }, "Cancel"),
+    ),
+  );
+  return h(
+    "div",
+    { class: "row" },
+    h(
+      "div",
+      { class: "row-main" },
+      kindChip(ev.kind),
+      h("strong", {}, fmtDate(ev.done_on)),
+      showPlant ? h("a", { href: `#/plant/${ev.plant_id}` }, ev.plant_name) : null,
+      ev.notes ? h("span", { class: "hint grow" }, ev.notes) : h("span", { class: "grow" }),
+      h("button", { type: "button", class: "linkish", onclick: () => (editor.hidden = !editor.hidden) }, "Edit"),
+      h(
+        "button",
+        {
+          type: "button",
+          class: "danger",
+          onclick: guarded(async () => {
+            if (!confirm("Delete this entry?")) return;
+            await api(`/api/events/${ev.id}`, { method: "DELETE" });
+            await refresh();
+          }),
+        },
+        "Delete",
+      ),
+    ),
+    editor,
+  );
+}
+
+function pauseSummary(p) {
+  const dates = `${fmtDate(p.current_start)} – ${fmtDate(p.current_end)}`;
+  return [dates, p.yearly ? "↻ every year" : null].filter(Boolean).join("  ");
+}
+
+function statusCard(plant, kind, refresh) {
+  const c = plant[kind];
+  const otherDate = h("input", { type: "date", value: todayIso(), max: todayIso() });
+  return h(
+    "div",
+    { class: "card" },
+    h("h3", {}, `${KIND[kind].icon} ${KIND[kind].noun}`),
+    h("p", { class: "big-status" }, chip(c.status), " ", dueText(c)),
+    h("p", { class: "hint" }, `${lastText(c)}${c.every_days ? ` · every ${plural(c.every_days, "day")}` : ""}`),
+    h(
+      "div",
+      { class: "actions" },
+      h(
+        "button",
+        {
+          type: "button",
+          class: `small kind-${kind}`,
+          onclick: guarded(async () => {
+            await logCare([plant.id], kind, todayIso());
+            toast(`${KIND[kind].done} ${plant.name}`);
+            await refresh();
+          }),
+        },
+        `${KIND[kind].done} today`,
+      ),
+    ),
+    h(
+      "div",
+      { class: "actions" },
+      otherDate,
+      h(
+        "button",
+        {
+          type: "button",
+          class: "small secondary",
+          onclick: guarded(async () => {
+            await logCare([plant.id], kind, otherDate.value);
+            toast(`Logged ${KIND[kind].done.toLowerCase()} on ${fmtDate(otherDate.value)}`);
+            await refresh();
+          }),
+        },
+        "Log on this date",
+      ),
+    ),
+  );
+}
+
+async function viewPlant(id, sub) {
+  if (id === "new") return plantForm(null);
+  const root = h("div");
+  async function draw() {
+    const data = await api(`/api/plants/${id}?today=${todayIso()}`);
+    const { plant, events, pauses } = data;
+    if (sub === "edit") {
+      setChildren(root, plantForm(plant));
+      return;
+    }
+    let eventFilter = "";
+    const history = h("div");
+    const drawHistory = () => {
+      const list = events.filter((e) => !eventFilter || e.kind === eventFilter);
+      setChildren(history, 
+        list.length === 0 ? h("p", { class: "hint" }, "Nothing logged yet.") : list.map((e) => eventRow(e, { showPlant: false, refresh: draw })),
+      );
+    };
+    drawHistory();
+
+    const recipe = [plant.fert_ratio, plant.fert_form, plant.fert_strength].filter(Boolean).join(" · ");
+    const facts = [
+      ["Place", plant.location],
+      ["Light", plant.light],
+      ["Soil", plant.soil],
+      ["Fertilizer", recipe],
+      ["Pruning", plant.pruning],
+      ["Notes", plant.notes],
+    ].filter(([, v]) => v);
+
+    setChildren(root, 
+      h("p", {}, h("a", { href: "#/overview" }, "← All plants")),
+      h(
+        "div",
+        { class: "page-head" },
+        h("h2", {}, plant.name),
+        h("a", { href: `#/plant/${plant.id}/edit` }, h("button", { type: "button", class: "small secondary" }, "Edit plant")),
+      ),
+      h("div", { class: "grid-2" }, KINDS.map((k) => statusCard(plant, k, draw))),
+      h("div", { class: "card photos" }, h("p", {}, "📷 Photos will live here"), h("p", { class: "hint" }, "Coming soon")),
+      facts.length > 0
+        ? h("div", { class: "card" }, h("h3", {}, "Care notes"), h("dl", { class: "facts" }, facts.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])))
+        : null,
+      pauses.length > 0
+        ? h(
+            "div",
+            { class: "card" },
+            h("h3", {}, "Pauses that apply"),
+            pauses.map((p) =>
+              h(
+                "p",
+                {},
+                h("span", { class: `chip chip-kind-${p.kind}` }, `${KIND[p.kind].icon} ${KIND[p.kind].noun}`),
+                ` ${pauseSummary(p)} · ${p.plant_id ? "this plant" : "all plants"}${p.reason ? ` · ${p.reason}` : ""}`,
+              ),
+            ),
+            h("p", { class: "hint" }, h("a", { href: "#/pauses" }, "Manage pauses")),
+          )
+        : null,
+      h(
+        "div",
+        { class: "page-head" },
+        h("h2", {}, "History"),
+        h(
+          "select",
+          {
+            "aria-label": "Show",
+            value: eventFilter,
+            onchange: (e) => {
+              eventFilter = e.target.value;
+              drawHistory();
+            },
+          },
+          h("option", { value: "" }, "All care"),
+          KINDS.map((k) => h("option", { value: k }, KIND[k].noun)),
+        ),
+      ),
+      history,
+    );
+  }
+  await draw();
+  return root;
+}
+
+function plantForm(plant) {
+  const v = (key) => (plant ? (plant[key] ?? "") : "");
+  const num = (key) => (plant && plant[key] !== null ? String(plant[key]) : "");
+  const f = {
+    name: h("input", { value: v("name"), maxlength: "60", required: true }),
+    location: h("input", { value: v("location"), maxlength: "40", list: "location-options", placeholder: "Indoor, Outdoor, Kitchen…" }),
+    water: h("input", { type: "number", min: "1", max: "3650", inputmode: "numeric", value: num("water_every_days"), placeholder: "e.g. 10" }),
+    fert: h("input", { type: "number", min: "1", max: "3650", inputmode: "numeric", value: num("fert_every_days"), placeholder: "e.g. 30" }),
+    ratio: h("input", { value: v("fert_ratio"), maxlength: "30", placeholder: "e.g. 3-1-2" }),
+    form: h("input", { value: v("fert_form"), maxlength: "30", list: "form-options", placeholder: "Liquid" }),
+    strength: h("input", { value: v("fert_strength"), maxlength: "30", list: "strength-options", placeholder: "Half" }),
+    light: h("input", { value: v("light"), maxlength: "300" }),
+    soil: h("input", { value: v("soil"), maxlength: "300" }),
+    pruning: h("textarea", { maxlength: "1000", value: v("pruning") }),
+    notes: h("textarea", { maxlength: "2000", value: v("notes") }),
+  };
+  const body = () => ({
+    name: f.name.value,
+    location: f.location.value,
+    water_every_days: f.water.value,
+    fert_every_days: f.fert.value,
+    fert_ratio: f.ratio.value,
+    fert_form: f.form.value,
+    fert_strength: f.strength.value,
+    light: f.light.value,
+    soil: f.soil.value,
+    pruning: f.pruning.value,
+    notes: f.notes.value,
+  });
+  const error = h("p", { class: "error", role: "alert" });
+  const form = h(
+    "form",
+    {
+      onsubmit: async (event) => {
+        event.preventDefault();
+        error.textContent = "";
+        try {
+          if (plant) {
+            await api(`/api/plants/${plant.id}`, { method: "PUT", body: body() });
+            toast("Saved");
+            location.hash = `#/plant/${plant.id}`;
+          } else {
+            const { id } = await api("/api/plants", { method: "POST", body: body() });
+            toast("Plant added");
+            location.hash = `#/plant/${id}`;
+          }
+        } catch (err) {
+          error.textContent = err.message;
+        }
+      },
+    },
+    h("div", { class: "card" }, field("Name", f.name), field("Place", f.location)),
+    h(
+      "div",
+      { class: "card" },
+      h("h3", {}, "How often"),
+      h("p", { class: "hint" }, "Leave a box empty if that care has no schedule."),
+      h("div", { class: "grid-2" }, field("Water every (days)", f.water), field("Fertilize every (days)", f.fert)),
+    ),
+    h(
+      "div",
+      { class: "card" },
+      h("h3", {}, "Fertilizer mix"),
+      h("p", { class: "hint" }, "Plants with the same ratio, form, and strength can share one batch."),
+      h("div", { class: "grid-2" }, field("Ratio", f.ratio), field("Form", f.form)),
+      field("Strength", f.strength),
+    ),
+    h("div", { class: "card" }, h("h3", {}, "Care notes"), field("Light", f.light), field("Soil", f.soil), field("Pruning", f.pruning), field("Notes", f.notes)),
+    datalist("location-options", ["Indoor", "Outdoor"]),
+    datalist("form-options", ["Liquid", "Slow-release", "Granular"]),
+    datalist("strength-options", ["Full", "Half", "Quarter", "N/A"]),
+    error,
+    h(
+      "div",
+      { class: "actions" },
+      h("button", { type: "submit" }, plant ? "Save changes" : "Add plant"),
+      h("a", { href: plant ? `#/plant/${plant.id}` : "#/overview" }, h("button", { type: "button", class: "secondary" }, "Cancel")),
+      plant
+        ? h(
+            "button",
+            {
+              type: "button",
+              class: "danger",
+              onclick: guarded(async () => {
+                if (!confirm(`Delete ${plant.name} and all of its history? This can't be undone.`)) return;
+                await api(`/api/plants/${plant.id}`, { method: "DELETE" });
+                toast("Plant deleted");
+                location.hash = "#/overview";
+              }),
+            },
+            "Delete plant",
+          )
+        : null,
+    ),
+  );
+  return h("div", {}, h("h2", {}, plant ? `Edit ${plant.name}` : "Add a plant"), form);
+}
+
+// ---------- Log care ----------
+
+const logState = { kind: "water", date: "", selected: new Set(), notes: "" };
+
+async function viewLog() {
+  const { plants } = await api(`/api/plants?today=${todayIso()}`);
+  logState.date ||= todayIso();
+  logState.selected = new Set([...logState.selected].filter((id) => plants.some((p) => p.id === id)));
+  const root = h("div");
+
+  function draw() {
+    const kind = logState.kind;
+    const count = logState.selected.size;
+    const submit = h(
+      "button",
+      {
+        type: "button",
+        disabled: count === 0,
+        class: `kind-${kind}`,
+        onclick: guarded(async () => {
+          await logCare([...logState.selected], kind, logState.date, logState.notes);
+          toast(`${KIND[kind].done} ${plural(count, "plant")}`);
+          logState.selected.clear();
+          logState.notes = "";
+          await route();
+        }),
+      },
+      count === 0 ? "Choose plants" : `Log ${KIND[kind].done.toLowerCase()} for ${plural(count, "plant")}`,
+    );
+    setChildren(root, 
+      h("h2", {}, "Log care"),
+      h("p", { class: "hint" }, "Water or feed several plants at once. Watering and fertilizing are logged separately."),
+      h(
+        "div",
+        { class: "kind-switch" },
+        KINDS.map((k) =>
+          h(
+            "button",
+            {
+              type: "button",
+              class: `kind-${k}`,
+              "aria-pressed": String(k === kind),
+              onclick: () => {
+                logState.kind = k;
+                draw();
+              },
+            },
+            `${KIND[k].icon} ${KIND[k].done}`,
+          ),
+        ),
+      ),
+      h(
+        "div",
+        { class: "toolbar" },
+        field("Date", h("input", { type: "date", value: logState.date, max: todayIso(), onchange: (e) => (logState.date = e.target.value || todayIso()) })),
+        field("Note (optional)", h("input", { maxlength: "200", value: logState.notes, oninput: (e) => (logState.notes = e.target.value) })),
+      ),
+      h(
+        "div",
+        { class: "actions" },
+        h("button", { type: "button", class: "small secondary", onclick: () => { logState.selected = new Set(plants.filter((p) => ["overdue", "soon"].includes(p[kind].status)).map((p) => p.id)); draw(); } }, "Select due"),
+        h("button", { type: "button", class: "small secondary", onclick: () => { logState.selected = new Set(plants.map((p) => p.id)); draw(); } }, "Select all"),
+        h("button", { type: "button", class: "small secondary", onclick: () => { logState.selected.clear(); draw(); } }, "Clear"),
+      ),
+      h(
+        "div",
+        { class: "checklist" },
+        plants.map((p) =>
+          h(
+            "label",
+            { class: "check" },
+            h("input", {
+              type: "checkbox",
+              checked: logState.selected.has(p.id),
+              onchange: (e) => {
+                if (e.target.checked) logState.selected.add(p.id);
+                else logState.selected.delete(p.id);
+                draw();
+              },
+            }),
+            h("span", { class: "name" }, p.name),
+            chip(p[kind].status),
+          ),
+        ),
+      ),
+      plants.length === 0 ? h("p", { class: "hint" }, "Add a plant on the Overview page first.") : null,
+      submit,
+    );
+  }
+  draw();
+  return root;
+}
+
+// ---------- History ----------
+
+const historyFilter = { plant: "", kind: "" };
+
+async function viewHistory() {
+  const [{ plants }, root] = [await api(`/api/plants?today=${todayIso()}`), h("div")];
+  async function draw() {
+    const params = new URLSearchParams();
+    if (historyFilter.plant) params.set("plant", historyFilter.plant);
+    if (historyFilter.kind) params.set("kind", historyFilter.kind);
+    const { events } = await api(`/api/events?${params}`);
+    setChildren(root, 
+      h("h2", {}, "History"),
+      h(
+        "div",
+        { class: "toolbar" },
+        field(
+          "Plant",
+          h(
+            "select",
+            { value: historyFilter.plant, onchange: (e) => { historyFilter.plant = e.target.value; draw(); } },
+            h("option", { value: "" }, "All plants"),
+            plants.map((p) => h("option", { value: p.id }, p.name)),
+          ),
+        ),
+        field(
+          "Care",
+          h(
+            "select",
+            { value: historyFilter.kind, onchange: (e) => { historyFilter.kind = e.target.value; draw(); } },
+            h("option", { value: "" }, "Watering and fertilizing"),
+            KINDS.map((k) => h("option", { value: k }, KIND[k].noun)),
+          ),
+        ),
+      ),
+      h("p", { class: "hint", role: "status" }, `${plural(events.length, "entry", "entries")}${events.length >= 500 ? " (showing the latest 500)" : ""}`),
+      events.map((e) => eventRow(e, { showPlant: true, refresh: draw })),
+    );
+  }
+  await draw();
+  return root;
+}
+
+// ---------- Pauses ----------
+
+function pauseRow(p, refresh) {
+  const start = h("input", { type: "date", value: p.start_on, required: true });
+  const end = h("input", { type: "date", value: p.end_on, required: true });
+  const reason = h("input", { value: p.reason, maxlength: "100" });
+  const yearly = h("input", { type: "checkbox", checked: p.yearly });
+  const editor = h(
+    "div",
+    { hidden: true },
+    h("div", { class: "editor" }, field("Starts", start), field("Ends", end), field("Reason", reason)),
+    h("label", { class: "inline" }, yearly, "Repeat every year", p.yearly ? " (these dates repeat)" : ""),
+    h(
+      "div",
+      { class: "actions" },
+      h(
+        "button",
+        {
+          type: "button",
+          class: "small",
+          onclick: guarded(async () => {
+            await api(`/api/pauses/${p.id}`, { method: "PUT", body: { start_on: start.value, end_on: end.value, yearly: yearly.checked, reason: reason.value } });
+            toast("Updated");
+            await refresh();
+          }),
+        },
+        "Save",
+      ),
+      h("button", { type: "button", class: "small secondary", onclick: () => (editor.hidden = true) }, "Cancel"),
+    ),
+  );
+  return h(
+    "div",
+    { class: "row" },
+    h(
+      "div",
+      { class: "row-main" },
+      h("span", { class: `chip chip-kind-${p.kind}` }, `${KIND[p.kind].icon} ${KIND[p.kind].noun}`),
+      h("strong", {}, pauseSummary(p)),
+      p.plant_id ? h("a", { href: `#/plant/${p.plant_id}` }, p.plant_name) : h("span", { class: "chip chip-tag" }, "All plants"),
+      p.reason ? h("span", { class: "hint grow" }, p.reason) : h("span", { class: "grow" }),
+      h("button", { type: "button", class: "linkish", onclick: () => (editor.hidden = !editor.hidden) }, "Edit"),
+      h(
+        "button",
+        {
+          type: "button",
+          class: "danger",
+          onclick: guarded(async () => {
+            if (!confirm("Delete this pause?")) return;
+            await api(`/api/pauses/${p.id}`, { method: "DELETE" });
+            await refresh();
+          }),
+        },
+        "Delete",
+      ),
+    ),
+    editor,
+  );
+}
+
+async function viewPauses() {
+  const [{ plants }, root] = [await api(`/api/plants?today=${todayIso()}`), h("div")];
+  const draft = { kinds: new Set(), scope: "all", plants: new Set(), start: todayIso(), end: todayIso(), yearly: false, reason: "" };
+
+  async function draw() {
+    const { pauses } = await api(`/api/pauses?today=${todayIso()}`);
+    const section = (title, state) => {
+      const list = pauses.filter((p) => p.state === state);
+      return list.length ? [h("h2", {}, title), list.map((p) => pauseRow(p, draw))] : [];
+    };
+
+    const error = h("p", { class: "error", role: "alert" });
+    const plantList = h(
+      "div",
+      { class: "checklist", hidden: draft.scope !== "some" },
+      plants.map((p) =>
+        h(
+          "label",
+          { class: "check" },
+          h("input", { type: "checkbox", checked: draft.plants.has(p.id), onchange: (e) => (e.target.checked ? draft.plants.add(p.id) : draft.plants.delete(p.id)) }),
+          h("span", { class: "name" }, p.name),
+        ),
+      ),
+    );
+
+    const form = h(
+      "form",
+      {
+        class: "card",
+        onsubmit: async (event) => {
+          event.preventDefault();
+          error.textContent = "";
+          if (draft.scope === "some" && draft.plants.size === 0) {
+            error.textContent = "Choose at least one plant, or switch to All plants.";
+            return;
+          }
+          try {
+            await api("/api/pauses", {
+              method: "POST",
+              body: {
+                kinds: [...draft.kinds],
+                plant_ids: draft.scope === "some" ? [...draft.plants] : [],
+                start_on: draft.start,
+                end_on: draft.end,
+                yearly: draft.yearly,
+                reason: draft.reason,
+              },
+            });
+            toast("Pause added");
+            draft.kinds.clear();
+            draft.plants.clear();
+            draft.reason = "";
+            draft.yearly = false;
+            await draw();
+          } catch (err) {
+            error.textContent = err.message;
+          }
+        },
+      },
+      h("h3", {}, "Add a pause"),
+      h("p", { class: "hint" }, "Pause watering, fertilizing, or both. Anything that would come due during a pause moves to the day it ends."),
+      h(
+        "div",
+        { class: "actions" },
+        KINDS.map((k) =>
+          h(
+            "label",
+            { class: "inline" },
+            h("input", { type: "checkbox", checked: draft.kinds.has(k), onchange: (e) => (e.target.checked ? draft.kinds.add(k) : draft.kinds.delete(k)) }),
+            `${KIND[k].icon} ${KIND[k].noun}`,
+          ),
+        ),
+      ),
+      h(
+        "div",
+        { class: "actions" },
+        h("label", { class: "inline" }, h("input", { type: "radio", name: "scope", checked: draft.scope === "all", onchange: () => { draft.scope = "all"; plantList.hidden = true; } }), "All plants"),
+        h("label", { class: "inline" }, h("input", { type: "radio", name: "scope", checked: draft.scope === "some", onchange: () => { draft.scope = "some"; plantList.hidden = false; } }), "Choose plants"),
+      ),
+      plantList,
+      h(
+        "div",
+        { class: "grid-2" },
+        field("From", h("input", { type: "date", value: draft.start, required: true, onchange: (e) => (draft.start = e.target.value) })),
+        field("Through", h("input", { type: "date", value: draft.end, required: true, onchange: (e) => (draft.end = e.target.value) })),
+      ),
+      field("Reason (optional)", h("input", { maxlength: "100", value: draft.reason, placeholder: "Vacation, winter rest…", oninput: (e) => (draft.reason = e.target.value) })),
+      h("label", { class: "inline" }, h("input", { type: "checkbox", checked: draft.yearly, onchange: (e) => (draft.yearly = e.target.checked) }), "Repeat every year"),
+      error,
+      h(
+        "div",
+        { class: "actions" },
+        h(
+          "button",
+          {
+            type: "submit",
+            onclick: (e) => {
+              if (draft.kinds.size === 0) {
+                e.preventDefault();
+                error.textContent = "Choose watering, fertilizing, or both.";
+              }
+            },
+          },
+          "Add pause",
+        ),
+      ),
+    );
+
+    setChildren(root, 
+      h("h2", {}, "Pauses"),
+      form,
+      ...section("Active now", "active"),
+      ...section("Coming up", "upcoming"),
+      ...section("Past", "past"),
+      pauses.length === 0 ? h("p", { class: "hint" }, "No pauses yet.") : null,
+    );
+  }
+  await draw();
+  return root;
+}
+
+// ---------- Backup ----------
+
+async function viewBackup() {
+  const status = h("p", { class: "status", role: "status" });
+  const file = h("input", { type: "file", accept: "application/json,.json", onchange: () => (restore.disabled = file.files.length === 0) });
+  const restore = h(
+    "button",
+    {
+      type: "button",
+      class: "secondary",
+      disabled: true,
+      onclick: guarded(async () => {
+        try {
+          const body = JSON.parse(await file.files[0].text());
+          const r = await api("/api/import", { method: "POST", body });
+          status.textContent = `Restored ${plural(r.plants, "plant")}, ${plural(r.events, "care entry", "care entries")}, and ${plural(r.pauses, "pause")}.`;
+          file.value = "";
+        } catch (err) {
+          status.textContent = err instanceof SyntaxError ? "That file isn't valid JSON." : err.message;
+        }
+        restore.disabled = file.files.length === 0;
+      }),
+    },
+    "Restore backup",
+  );
+  return h(
+    "div",
+    {},
+    h("h2", {}, "Backup"),
+    h(
+      "div",
+      { class: "card" },
+      h("p", { class: "hint" }, "Download all plants, care history, and pauses as a JSON file. Restoring a file adds or updates items by ID, so restoring the same file twice is safe."),
+      h(
+        "p",
+        {},
+        h(
+          "button",
+          {
+            type: "button",
+            onclick: guarded(async () => {
+              const data = await api("/api/export");
+              const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+              const url = URL.createObjectURL(blob);
+              const a = h("a", { href: url, download: `sprinkle-and-sprout-backup-${todayIso()}.json` });
+              document.body.append(a);
+              a.click();
+              a.remove();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+              status.textContent = `Downloaded ${plural(data.plants.length, "plant")} and ${plural(data.events.length, "care entry", "care entries")}.`;
+            }),
+          },
+          "Download backup",
+        ),
+      ),
+      field("Restore from a backup file", file),
+      h("p", {}, restore),
+      status,
+    ),
+  );
+}
+
+// ---------- Routing ----------
+
+const views = {
+  overview: viewOverview,
+  log: viewLog,
+  history: viewHistory,
+  pauses: viewPauses,
+  backup: viewBackup,
+  plant: viewPlant,
+};
+let routeToken = 0;
+
+async function route() {
+  const [name = "overview", arg, sub] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
+  const view = views[name] ?? viewOverview;
+  const tab = views[name] ? (name === "plant" ? "overview" : name) : "overview";
+  for (const a of document.querySelectorAll("#nav a")) a.setAttribute("aria-current", a.dataset.tab === tab ? "page" : "false");
+  const token = ++routeToken;
+  const root = $("#view");
+  setChildren(root, h("p", { class: "hint" }, "Loading…"));
+  try {
+    const content = await view(arg, sub);
+    if (token === routeToken) setChildren(root, content);
+  } catch (err) {
+    if (err.status === 401) return location.reload();
+    if (token === routeToken) setChildren(root, h("p", { class: "error", role: "alert" }, err.status === 404 ? "That page wasn't found." : err.message));
+  }
+}
+
+window.addEventListener("hashchange", route);
+
+// ---------- Session and login ----------
+
+function show(id) {
+  for (const section of ["login", "app"]) $(`#${section}`).hidden = section !== id;
+}
+
+function enterApp() {
+  show("app");
+  route();
+}
+
+$("#logout").addEventListener("click", async () => {
+  await api("/api/logout", { method: "POST" }).catch(() => {});
+  location.reload();
+});
+
+$("#step-password").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  $("#login-error").textContent = "";
+  try {
+    await api("/api/login/password", { method: "POST", body: { username: form.username.value, password: form.password.value } });
+    form.hidden = true;
+    $("#step-code").hidden = false;
+    $("#step-code").code.focus();
+  } catch (err) {
+    $("#login-error").textContent = err.message;
+  }
+});
+
+$("#step-code").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  $("#login-error").textContent = "";
+  try {
+    await api("/api/login/code", { method: "POST", body: { code: form.code.value } });
+    form.reset();
+    $("#step-password").reset();
+    enterApp();
+  } catch (err) {
+    $("#login-error").textContent = err.message;
+    if (/sign in again|password first/.test(err.message)) {
+      $("#step-code").hidden = true;
+      $("#step-password").hidden = false;
+    }
+  }
+});
+
+$("#back").addEventListener("click", () => {
+  $("#step-code").hidden = true;
+  $("#step-password").hidden = false;
+});
+
+async function boot() {
+  const session = await api("/api/session");
+  if (session.authenticated) return enterApp();
+  show("login");
+  $("#step-password").hidden = false;
+}
+
+boot().catch((err) => {
+  show("login");
+  $("#login-error").textContent = err.message;
+});

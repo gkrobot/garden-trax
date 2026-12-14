@@ -1,0 +1,19 @@
+name = "garden-trax"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+# Static files in public/. Only /api/* runs the Worker.
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "garden-trax"
+# Replace with the ID shown in the Cloudflare dashboard (or printed by: npx wrangler d1 create garden-trax).
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+# Preview builds use the same database as production.
+[previews]
