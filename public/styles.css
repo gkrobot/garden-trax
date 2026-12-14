@@ -9,8 +9,8 @@
   --accent-soft: #e8f5ea;
   --water: #5ab2e6;
   --water-soft: #e3f3fd;
-  --fert: #d9962b;
-  --fert-soft: #fdf1da;
+  --fert: #5fae45;
+  --fert-soft: #e9f5e0;
   --bad: #d4576b;
   --bad-soft: #fde6ea;
   --soon: #b7791f;
@@ -93,7 +93,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .chip-paused { background: var(--pause-soft); color: var(--pause); }
 .chip-none, .chip-tag { background: #eef1e8; color: var(--muted); }
 .chip-kind-water { background: var(--water-soft); color: #2678ad; }
-.chip-kind-fertilize { background: var(--fert-soft); color: #a8690d; }
+.chip-kind-fertilize { background: var(--fert-soft); color: #3f7f2b; }
 
 /* Overview */
 .summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 0.8rem; }
