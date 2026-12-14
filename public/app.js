@@ -128,7 +128,7 @@ async function logCare(plantIds, kind, doneOn, notes = "") {
 // ---------- Overview (spreadsheet) ----------
 
 // Overview is a grid: one row per plant, one column per kind of care. Tick what you did, pick a date, save.
-const overviewState = { location: "", attentionOnly: false, date: "", picked: { water: new Set(), fertilize: new Set() } };
+const overviewState = { location: "", attentionOnly: true, date: "", picked: { water: new Set(), fertilize: new Set() } };
 
 function urgency(p) {
   const days = KINDS.filter((k) => p[k].status !== "paused" && p[k].status !== "none").map((k) => p[k].days_until);
