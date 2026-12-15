@@ -147,14 +147,27 @@ function shortDue(c) {
   return `Due in ${c.days_until} days`;
 }
 
-function lastShort(c) {
-  return c.last_on ? `Last ${fmtDate(c.last_on)}` : "Never logged";
+// Compact wording for the Overview grid, where cells are narrow.
+const shortDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+
+function cellDue(c) {
+  if (c.status === "none") return "None set";
+  if (c.status === "paused") return "Paused";
+  if (c.days_until < 0) return `${-c.days_until}d late`;
+  if (c.days_until === 0) return "Today";
+  if (c.days_until === 1) return "Tomorrow";
+  return `In ${c.days_until}d`;
+}
+
+function cellSub(c) {
+  if (c.status === "paused") return `Until ${shortDate(c.paused_until)}`;
+  return c.last_on ? `Last ${shortDate(c.last_on)}` : "Never done";
 }
 
 function countsText(kind, plants) {
   const n = (s) => plants.filter((p) => p[kind].status === s).length;
-  const parts = [n("overdue") ? `${n("overdue")} overdue` : null, n("soon") ? `${n("soon")} due soon` : null].filter(Boolean);
-  return parts.length ? parts.join(" · ") : "All on track";
+  const parts = [n("overdue") ? `${n("overdue")} overdue` : null, n("soon") ? `${n("soon")} soon` : null].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "On track";
 }
 
 async function viewOverview() {
@@ -241,7 +254,7 @@ async function viewOverview() {
       const td = h(
         "td",
         { class: `s-${c.status}${st.picked[k].has(p.id) ? " picked" : ""}` },
-        h("label", { class: "cell-care" }, box, h("span", { class: "cell-text" }, h("span", { class: "cell-due" }, shortDue(c)), h("span", { class: "cell-last" }, lastShort(c)))),
+        h("label", { class: "cell-care" }, box, h("span", { class: "cell-text" }, h("span", { class: "cell-due" }, cellDue(c)), h("span", { class: "cell-last" }, cellSub(c)))),
       );
       return td;
     };

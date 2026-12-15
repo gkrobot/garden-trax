@@ -115,19 +115,19 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .sheet tbody tr:last-child th, .sheet tbody tr:last-child td { border-bottom: none; }
 .sheet thead th {
   position: sticky; top: 0; z-index: 2; background: var(--green-soft); color: var(--green-deep);
-  padding: 0.5rem 0.7rem; font-size: 0.8rem; font-weight: 700; border-bottom: 1px solid var(--green); vertical-align: top;
+  padding: 0.5rem 0.6rem; font-size: 0.8rem; font-weight: 700; border-bottom: 1px solid var(--green); vertical-align: top;
 }
 .th-title { display: block; font-size: 0.9rem; }
 .th-sub { display: block; font-weight: 600; color: var(--muted); margin-bottom: 0.1rem; }
-.sheet th.name { padding: 0.5rem 0.7rem; font-weight: 700; width: 34%; background: #fff; }
+.sheet th.name { padding: 0.5rem 0.6rem; font-weight: 700; width: 30%; background: #fff; }
 .sheet th.name a { color: var(--ink); text-decoration: none; display: block; overflow-wrap: anywhere; }
 .sheet th.name a:hover { text-decoration: underline; }
 .sheet th.name small { display: block; color: var(--muted); font-weight: 400; font-size: 0.78rem; }
-.cell-care { display: flex; align-items: center; gap: 0.55rem; margin: 0; padding: 0.5rem 0.7rem; min-height: 3.2rem; cursor: pointer; color: var(--ink); font-size: inherit; }
-.cell-care input { width: 1.2rem; height: 1.2rem; flex: none; }
+.cell-care { display: flex; align-items: center; gap: 0.45rem; margin: 0; padding: 0.45rem 0.5rem; min-height: 3rem; cursor: pointer; color: var(--ink); font-size: inherit; }
+.cell-care input { width: 1.15rem; height: 1.15rem; flex: none; }
 .cell-text { display: grid; gap: 0.05rem; min-width: 0; }
-.cell-due { font-weight: 700; font-size: 0.9rem; }
-.cell-last { font-size: 0.75rem; color: var(--muted); }
+.cell-due { font-weight: 700; font-size: 0.88rem; line-height: 1.2; }
+.cell-last { font-size: 0.74rem; color: var(--muted); line-height: 1.2; }
 .s-overdue { background: var(--blue-soft); }
 .s-overdue .cell-due { color: var(--blue-deep); }
 .s-soon .cell-due { color: var(--blue); }
