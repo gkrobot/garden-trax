@@ -115,27 +115,28 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .chip-kind-water, .chip-kind-fertilize { background: var(--green-soft); color: var(--green-deep); }
 
 /* Overview grid */
-.sheet { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; background: var(--card); border: 1px solid var(--line); font-size: 0.95rem; }
+.sheet { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--card); border: 1px solid var(--line); font-size: 0.95rem; }
 .sheet th, .sheet td { padding: 0; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--line); }
 .sheet th + th, .sheet td + td, .sheet tbody th + td { border-left: 1px solid var(--line); }
 .sheet tbody tr:last-child th, .sheet tbody tr:last-child td { border-bottom: none; }
 .sheet thead th {
   position: sticky; top: 0; z-index: 2; background: var(--green-soft); color: var(--green-deep);
-  padding: 0.5rem 0.6rem; font-size: 0.8rem; font-weight: 700; border-bottom: 1px solid var(--green); vertical-align: top;
+  padding: 0.5rem 0.5rem; font-size: 0.8rem; font-weight: 700; border-bottom: 1px solid var(--green); vertical-align: top;
 }
-/* Plant column is a bit narrower than the two care columns, which share the rest equally. */
-.sheet thead th:first-child { width: 31%; }
+/* The Plant column shrinks to its longest word (never breaking a word); the two care columns share the rest equally. */
+.sheet thead th:first-child { width: 1%; }
+.sheet thead th:not(:first-child) { width: 50%; }
 .th-title { display: block; font-size: 0.9rem; }
 .th-sub { display: block; font-weight: 600; color: var(--muted); margin-bottom: 0.1rem; }
-.sheet th.name { padding: 0.35rem 0.6rem; font-weight: 700; background: #fff; font-size: 0.92rem; line-height: 1.2; }
-.sheet th.name a { color: var(--ink); text-decoration: none; display: block; overflow-wrap: anywhere; }
+.sheet th.name { padding: 0.35rem 0.5rem; font-weight: 700; background: #fff; font-size: 0.92rem; line-height: 1.2; }
+.sheet th.name a { color: var(--ink); text-decoration: none; display: block; overflow-wrap: normal; word-break: normal; }
 .sheet th.name a:hover { text-decoration: underline; }
 .sheet th.name small { display: block; color: var(--muted); font-weight: 400; font-size: 0.72rem; }
-.cell-care { display: flex; align-items: center; gap: 0.45rem; margin: 0; padding: 0.35rem 0.5rem; min-height: 2.6rem; cursor: pointer; color: var(--ink); font-size: inherit; }
+.cell-care { display: flex; align-items: center; gap: 0.35rem; margin: 0; padding: 0.35rem 0.4rem; min-height: 2.6rem; cursor: pointer; color: var(--ink); font-size: inherit; }
 .cell-care input { width: 1.15rem; height: 1.15rem; flex: none; }
 .cell-text { display: grid; gap: 0.05rem; min-width: 0; }
 .cell-due { font-weight: 700; font-size: 0.88rem; line-height: 1.2; }
-.cell-last { font-size: 0.74rem; color: var(--muted); line-height: 1.2; }
+.cell-last { font-size: 0.72rem; white-space: nowrap; color: var(--muted); line-height: 1.2; }
 .s-overdue { background: var(--blue-soft); }
 .s-overdue .cell-due { color: var(--blue-deep); }
 .s-soon .cell-due { color: var(--blue); }
