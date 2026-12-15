@@ -123,9 +123,8 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   position: sticky; top: 0; z-index: 2; background: var(--green-soft); color: var(--green-deep);
   padding: 0.5rem 0.5rem; font-size: 0.8rem; font-weight: 700; border-bottom: 1px solid var(--green); vertical-align: top;
 }
-/* The Plant column shrinks to its longest word (never breaking a word); the two care columns share the rest equally. */
-.sheet thead th:first-child { width: 1%; }
-.sheet thead th:not(:first-child) { width: 50%; }
+/* Three equal columns. Plant is never narrower than a third, but grows to fit its longest word (words never break). */
+.sheet thead th { width: 33.33%; }
 .th-title { display: block; font-size: 0.9rem; }
 .th-sub { display: block; font-weight: 600; color: var(--muted); margin-bottom: 0.1rem; }
 .sheet th.name { padding: 0.35rem 0.5rem; font-weight: 700; background: #fff; font-size: 0.92rem; line-height: 1.2; }
