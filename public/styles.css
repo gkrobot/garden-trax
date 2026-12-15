@@ -115,7 +115,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .sheet tbody tr:last-child th, .sheet tbody tr:last-child td { border-bottom: none; }
 .sheet thead th {
   position: sticky; top: 0; z-index: 2; background: var(--green-soft); color: var(--green-deep);
-  padding: 0.5rem 0.7rem; font-size: 0.8rem; font-weight: 700; border-bottom: 1px solid var(--green);
+  padding: 0.5rem 0.7rem; font-size: 0.8rem; font-weight: 700; border-bottom: 1px solid var(--green); vertical-align: top;
 }
 .th-title { display: block; font-size: 0.9rem; }
 .th-sub { display: block; font-weight: 600; color: var(--muted); margin-bottom: 0.1rem; }

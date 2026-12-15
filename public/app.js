@@ -255,7 +255,7 @@ async function viewOverview() {
         h(
           "tr",
           {},
-          h("th", { scope: "col" }, "Plant"),
+          h("th", { scope: "col" }, h("span", { class: "th-title" }, "Plant")),
           KINDS.map((k) =>
             h(
               "th",
