@@ -1216,7 +1216,7 @@ async function route() {
   for (const a of document.querySelectorAll("#nav a")) a.setAttribute("aria-current", a.dataset.tab === tab ? "page" : "false");
   const more = $("#nav .more");
   more.open = false;
-  more.classList.toggle("active", ["batches", "pauses", "backup"].includes(tab));
+  more.classList.toggle("active", ["history", "batches", "pauses", "backup"].includes(tab));
   const token = ++routeToken;
   const root = $("#view");
   setChildren(root, h("p", { class: "hint" }, "Loading…"));
