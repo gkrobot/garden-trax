@@ -293,44 +293,58 @@ async function viewOverview() {
       ),
     );
 
+    // Filter row, in thirds: place, needs-attention, select all.
+    const placeFilter =
+      locations.length > 1
+        ? field(
+            "Place",
+            h(
+              "select",
+              {
+                value: st.location,
+                onchange: (e) => {
+                  st.location = e.target.value;
+                  render();
+                },
+              },
+              h("option", { value: "" }, "All"),
+              locations.map((l) => h("option", { value: l }, l)),
+            ),
+          )
+        : h("span");
+    const attentionBox = h(
+      "label",
+      { class: "inline box" },
+      h("input", {
+        type: "checkbox",
+        checked: st.attentionOnly,
+        onchange: (e) => {
+          st.attentionOnly = e.target.checked;
+          render();
+        },
+      }),
+      "Needs attention",
+    );
+    // Select all ticks every watering and fertilizing cell currently shown (the filters apply).
+    const totalCells = shown.length * KINDS.length;
+    const pickedCells = shown.reduce((n, p) => n + KINDS.filter((k) => st.picked[k].has(p.id)).length, 0);
+    const selectAllInput = h("input", {
+      type: "checkbox",
+      checked: totalCells > 0 && pickedCells === totalCells,
+      disabled: totalCells === 0,
+      onchange: (e) => {
+        for (const p of shown) for (const k of KINDS) (e.target.checked ? st.picked[k].add(p.id) : st.picked[k].delete(p.id));
+        render();
+      },
+    });
+    selectAllInput.indeterminate = pickedCells > 0 && pickedCells < totalCells;
+    const selectAllBox = h("label", { class: "inline box" }, selectAllInput, "Select all");
+
     setChildren(
       root,
       h("div", { class: "page-head" }, h("h2", { class: "title-sm" }, "Overview"), h("span", { class: "hint" }, `${shown.length} of ${plural(plants.length, "plant")}`)),
       h("p", { class: "hint" }, "Tick what you did, choose the date, then save. Works for any number of plants."),
-      h(
-        "div",
-        { class: "toolbar" },
-        locations.length > 1
-          ? field(
-              "Place",
-              h(
-                "select",
-                {
-                  value: st.location,
-                  onchange: (e) => {
-                    st.location = e.target.value;
-                    render();
-                  },
-                },
-                h("option", { value: "" }, "Everywhere"),
-                locations.map((l) => h("option", { value: l }, l)),
-              ),
-            )
-          : null,
-        h(
-          "label",
-          { class: "inline" },
-          h("input", {
-            type: "checkbox",
-            checked: st.attentionOnly,
-            onchange: (e) => {
-              st.attentionOnly = e.target.checked;
-              render();
-            },
-          }),
-          "Needs attention only",
-        ),
-      ),
+      h("div", { class: "toolbar toolbar-3" }, placeFilter, attentionBox, selectAllBox),
       plants.length === 0
         ? h("p", { class: "hint" }, "No plants yet. ", h("a", { href: "#/plant/new" }, "Add your first plant"), ".")
         : shown.length === 0
