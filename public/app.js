@@ -325,15 +325,15 @@ async function viewOverview() {
       }),
       "Needs attention",
     );
-    // Select all ticks every watering and fertilizing cell currently shown (the filters apply).
-    const totalCells = shown.length * KINDS.length;
-    const pickedCells = shown.reduce((n, p) => n + KINDS.filter((k) => st.picked[k].has(p.id)).length, 0);
+    // Select all ticks the watering cell of every plant currently shown (the filters apply). Fertilizing is ticked by hand.
+    const totalCells = shown.length;
+    const pickedCells = shown.filter((p) => st.picked.water.has(p.id)).length;
     const selectAllInput = h("input", {
       type: "checkbox",
       checked: totalCells > 0 && pickedCells === totalCells,
       disabled: totalCells === 0,
       onchange: (e) => {
-        for (const p of shown) for (const k of KINDS) (e.target.checked ? st.picked[k].add(p.id) : st.picked[k].delete(p.id));
+        for (const p of shown) (e.target.checked ? st.picked.water.add(p.id) : st.picked.water.delete(p.id));
         render();
       },
     });
