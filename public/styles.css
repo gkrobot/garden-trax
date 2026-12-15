@@ -44,6 +44,27 @@ nav a {
 nav a:hover { background: var(--neutral-soft); }
 nav a[aria-current="page"] { background: var(--green); color: #fff; }
 
+/* "More" menu: Fertilizer Batches, Pauses, Backup */
+.more { position: relative; }
+.more summary {
+  list-style: none; cursor: pointer; font-weight: 600; font-size: 0.92rem; color: var(--muted);
+  padding: 0.4rem 0.8rem; border-radius: 8px; display: flex; align-items: center; gap: 0.4rem; user-select: none;
+}
+.more summary::-webkit-details-marker { display: none; }
+.more summary::after {
+  content: ""; width: 0.4rem; height: 0.4rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) translateY(-0.1rem);
+}
+.more[open] summary::after { transform: rotate(-135deg) translateY(-0.05rem); }
+.more summary:hover, .more[open] summary { background: var(--neutral-soft); }
+.more.active summary { background: var(--green); color: #fff; }
+.more summary:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.more-menu {
+  position: absolute; top: calc(100% + 0.3rem); right: 0; z-index: 20; min-width: 12rem; display: grid; gap: 0.1rem;
+  background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 0.3rem; box-shadow: 0 6px 18px rgba(31, 42, 35, 0.14);
+}
+.more-menu a { white-space: nowrap; }
+
 label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; font-size: 0.9rem; color: var(--muted); margin-bottom: 0.85rem; min-width: 0; }
 input, select, textarea {
   font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--line);
@@ -154,6 +175,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 /* Plant page */
 .page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.6rem; margin: 0.4rem 0 0.8rem; }
 .page-head h2 { margin: 0; color: var(--ink); font-size: 1.5rem; }
+.page-head h2.title-sm { font-size: 1.1rem; }
 .big-status { font-size: 1.05rem; font-weight: 700; margin: 0.3rem 0; }
 dl.facts { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.1rem 1rem; }
 dl.facts dt { color: var(--muted); font-size: 0.85rem; margin-top: 0.7rem; }

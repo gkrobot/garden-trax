@@ -282,7 +282,7 @@ async function viewOverview() {
 
     setChildren(
       root,
-      h("div", { class: "page-head" }, h("h2", {}, "Overview"), h("span", { class: "hint" }, `${shown.length} of ${plural(plants.length, "plant")}`)),
+      h("div", { class: "page-head" }, h("h2", { class: "title-sm" }, "Overview"), h("span", { class: "hint" }, `${shown.length} of ${plural(plants.length, "plant")}`)),
       h("p", { class: "hint" }, "Tick what you did, choose the date, then save. Works for any number of plants."),
       h(
         "div",
@@ -1187,6 +1187,9 @@ async function route() {
   const view = views[name] ?? viewOverview;
   const tab = views[name] ? (name === "plant" ? "plants" : name) : "overview";
   for (const a of document.querySelectorAll("#nav a")) a.setAttribute("aria-current", a.dataset.tab === tab ? "page" : "false");
+  const more = $("#nav .more");
+  more.open = false;
+  more.classList.toggle("active", ["batches", "pauses", "backup"].includes(tab));
   const token = ++routeToken;
   const root = $("#view");
   setChildren(root, h("p", { class: "hint" }, "Loading…"));
@@ -1200,6 +1203,11 @@ async function route() {
 }
 
 window.addEventListener("hashchange", route);
+// Close the More menu when tapping anywhere outside it.
+document.addEventListener("click", (e) => {
+  const more = $("#nav .more");
+  if (more.open && !more.contains(e.target)) more.open = false;
+});
 
 // ---------- Session and login ----------
 
