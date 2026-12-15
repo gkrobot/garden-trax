@@ -45,7 +45,7 @@ nav a:hover { background: var(--neutral-soft); }
 nav a[aria-current="page"] { background: var(--green); color: #fff; }
 
 /* "More" menu: Fertilizer Batches, Pauses, Backup */
-.more { position: relative; }
+.more { position: relative; margin-left: auto; }
 .more summary {
   list-style: none; cursor: pointer; font-weight: 600; font-size: 0.92rem; color: var(--muted);
   padding: 0.4rem 0.8rem; border-radius: 8px; display: flex; align-items: center; gap: 0.4rem; user-select: none;
