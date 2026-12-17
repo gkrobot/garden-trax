@@ -16,11 +16,12 @@
 
 - **Overview:** a spreadsheet-style grid with one row per plant and a column each for watering and fertilizing, showing what is overdue, due soon, OK, or paused, and when it was last done. Tick any number of cells, choose a date, and save to log them all at once. Filter by place or show only what needs attention.
 - **Plants:** every plant as a card with its status and a one-tap "Watered" / "Fertilized". Add a plant here.
-- **Plant pages:** status for each kind of care, with an optional note and date when logging one plant, care notes (light, soil, pruning, fertilizer mix), the pauses that apply, and the plant's full history. There's a spot reserved for photos.
+- **Plant pages:** status for each kind of care, with an optional note and date when logging one plant, care notes (light, soil, pruning, fertilizer mix), the pauses that apply, and the plant's full history. Photos for quick reference: add several at once (shrunk in your browser first), tap one to view it larger, then download or delete it.
 - **History:** every watering and fertilizing, filterable by plant and type. Edit or delete any entry.
 - **Pauses:** "not watering" and "not fertilizing" windows, set independently, for all plants or chosen ones, with an optional yearly repeat (for example, winter dormancy).
 - **Fertilizer Batches:** plants that share a fertilizer recipe (ratio, form, strength) grouped together, with one tap to log the due ones.
-- **Backup:** download everything as JSON and restore it later. Restoring adds or updates items by ID. **Full reset** deletes everything not in the chosen backup file (type RESET to confirm).
+- **Storage:** under More. Shows how full the database is against the free plan's 500 MB limit, what's using the space, and photos by plant.
+- **Backup:** download everything as JSON and restore it later. Photos are not included (keep the originals on your phone). Restoring adds or updates items by ID. **Full reset** deletes everything not in the chosen backup file, plus the photos of any plant it removes (type RESET to confirm).
 
 Watering and fertilizing are tracked separately: each has its own history, interval, and status.
 
@@ -35,7 +36,7 @@ Watering and fertilizing are tracked separately: each has its own history, inter
 
 1. **Create the database.** In the Cloudflare dashboard, go to Storage & Databases → D1 → Create, and name it `garden-trax`. Put its ID in `database_id` in `wrangler.toml`.
 
-2. **Create the tables.** Open the database's Console and run `migrations/0001_init.sql`, `migrations/0002_seed_plants.sql` (your starting plants), and `migrations/0003_setup.sql`, in that order.
+2. **Create the tables.** Open the database's Console and run `migrations/0001_init.sql`, `migrations/0002_seed_plants.sql` (your starting plants), `migrations/0003_setup.sql`, and `migrations/0004_photos.sql`, in that order.
 
 3. **Set the Worker secret.** In the Worker, go to Settings → Variables and Secrets, and add `SESSION_SECRET` as a **Secret**: a long random string used to sign cookies.
 
@@ -79,6 +80,7 @@ npm test        # schedule math; needs Node 22.18 or newer
 | --- | --- |
 | `src/index.ts` | Routes, sign-in, sessions, and security headers |
 | `src/data.ts` | Plants, care events, pauses, and backup |
+| `src/photos.ts` | Plant photos (stored in D1) and the Storage page numbers |
 | `src/schedule.ts` | Due dates, pause handling, and status |
 | `src/crypto.ts`, `src/totp.ts` | Password hashing and authenticator codes |
 | `scripts/new-account.mjs` | Optional: makes the SQL for a login from a terminal |
@@ -89,6 +91,7 @@ npm test        # schedule math; needs Node 22.18 or newer
 
 ## Notes and security
 
+- Photos are stored in D1 too, as small JPEGs (about 1200px, resized in the browser, 1 MB cap each), so no payment method or R2 bucket is needed. The Storage page shows how much of the 500 MB free-plan limit is used.
 - Everything is stored in D1. Anyone with D1 Console access can read it, along with the password hashes and authenticator keys, so keep your Cloudflare account protected with two-factor authentication.
 - Sessions are signed cookies that expire after 36 hours of inactivity, and always after 30 days. Logout clears the cookie in this browser only.
 - Only approved usernames can create a login (see step 5). Sign-in allows three wrong codes per attempt. The password step and the setup step are not rate limited yet, so use a long random setup code.
