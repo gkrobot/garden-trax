@@ -664,6 +664,212 @@ function statusCard(plant, kind, refresh) {
   );
 }
 
+// ---------- Photos ----------
+
+// Photos are for quick reference, so they are shrunk in the browser before upload (the originals stay on your phone).
+const PHOTO_EDGE = 1200;
+const PHOTO_QUALITY = 0.75;
+const THUMB_EDGE = 300;
+const THUMB_QUALITY = 0.7;
+const PHOTO_MAX_BYTES = 900_000; // the server refuses anything over 1,000,000
+
+function fmtBytes(n) {
+  if (n < 1000) return `${n} B`;
+  if (n < 1_000_000) return `${Math.round(n / 1000)} KB`;
+  if (n < 1_000_000_000) return `${(n / 1_000_000).toFixed(1)} MB`;
+  return `${(n / 1_000_000_000).toFixed(2)} GB`;
+}
+
+function fmtStamp(iso) {
+  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+}
+
+function jpegBlob(canvas, quality) {
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Couldn't prepare that photo"))), "image/jpeg", quality),
+  );
+}
+
+async function decodeImage(file) {
+  try {
+    return await createImageBitmap(file, { imageOrientation: "from-image" }); // respects the phone's rotation
+  } catch {
+    try {
+      return await createImageBitmap(file);
+    } catch {
+      throw new Error("Couldn't read that image");
+    }
+  }
+}
+
+// Returns the full-size JPEG and the thumbnail JPEG for a picked image file.
+async function prepareJpegs(file) {
+  const bitmap = await decodeImage(file);
+  try {
+    const scaled = (edge) => {
+      const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff"; // transparent PNGs would turn black as JPEG
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      return canvas;
+    };
+    let photo = await jpegBlob(scaled(PHOTO_EDGE), PHOTO_QUALITY);
+    if (photo.size > PHOTO_MAX_BYTES) photo = await jpegBlob(scaled(900), 0.6);
+    const thumb = await jpegBlob(scaled(THUMB_EDGE), THUMB_QUALITY);
+    return { photo, thumb };
+  } finally {
+    bitmap.close();
+  }
+}
+
+async function uploadPhoto(plantId, file) {
+  const { photo, thumb } = await prepareJpegs(file);
+  const form = new FormData();
+  form.append("photo", photo, "photo.jpg");
+  form.append("thumb", thumb, "thumb.jpg");
+  const res = await fetch(`/api/plants/${encodeURIComponent(plantId)}/photos`, { method: "POST", body: form, credentials: "same-origin" });
+  if (res.status === 401) return location.reload();
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Upload failed");
+}
+
+function saveFile(url) {
+  const a = h("a", { href: url, download: "" });
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+
+// The photos card on a plant page: thumbnail grid, add button, and a viewer with Download and Delete.
+function photosCard(plantId) {
+  let photos = [];
+  let index = 0;
+  const status = h("p", { class: "hint", role: "status" });
+  const grid = h("div", { class: "photo-grid" });
+  const empty = h("p", { class: "hint" }, "No photos yet.");
+  const picker = h("input", { type: "file", accept: "image/*", multiple: true, hidden: true, onchange: () => addFiles() });
+  const addButton = h("button", { type: "button", class: "small", onclick: () => picker.click() }, "+ Add photos");
+
+  // Viewer
+  const viewImg = h("img", { class: "viewer-img", alt: "Plant photo" });
+  const viewTitle = h("strong", {});
+  const prev = h("button", { type: "button", class: "small secondary", onclick: () => step(-1) }, "‹ Prev");
+  const next = h("button", { type: "button", class: "small secondary", onclick: () => step(1) }, "Next ›");
+  const download = h("button", { type: "button", class: "small secondary", onclick: () => saveFile(`/api/photos/${photos[index].id}?download=1`) }, "Download");
+  const remove = h(
+    "button",
+    {
+      type: "button",
+      class: "small danger",
+      onclick: guarded(async () => {
+        if (!confirm("Delete this photo?")) return;
+        await api(`/api/photos/${photos[index].id}`, { method: "DELETE" });
+        toast("Photo deleted");
+        await load();
+        if (photos.length === 0) viewer.close();
+        else showPhoto(Math.min(index, photos.length - 1));
+      }),
+    },
+    "Delete",
+  );
+  const viewer = h(
+    "dialog",
+    { class: "photo-viewer", "aria-label": "Photo" },
+    h(
+      "div",
+      { class: "viewer-body" },
+      h("div", { class: "viewer-top" }, viewTitle, h("button", { type: "button", class: "small secondary", onclick: () => viewer.close() }, "Close")),
+      viewImg,
+      h("p", { class: "hint viewer-tip" }, "On iPhone: touch and hold the photo to save it to Photos."),
+      h("div", { class: "viewer-actions" }, h("div", { class: "row-actions" }, prev, next), h("div", { class: "row-actions" }, download, remove)),
+    ),
+  );
+  // Tapping the dark area outside the photo closes it; arrow keys move between photos.
+  viewer.addEventListener("click", (e) => {
+    if (e.target === viewer) viewer.close();
+  });
+  viewer.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft") step(-1);
+    if (e.key === "ArrowRight") step(1);
+  });
+
+  function showPhoto(i) {
+    index = i;
+    const p = photos[i];
+    viewImg.src = `/api/photos/${p.id}`;
+    viewTitle.textContent = `${fmtStamp(p.created_at)} · ${i + 1} of ${photos.length}`;
+    prev.disabled = i === 0;
+    next.disabled = i === photos.length - 1;
+  }
+  function step(d) {
+    const i = index + d;
+    if (i >= 0 && i < photos.length) showPhoto(i);
+  }
+  function open(i) {
+    showPhoto(i);
+    viewer.showModal();
+  }
+
+  function draw() {
+    empty.hidden = photos.length > 0;
+    setChildren(
+      grid,
+      photos.map((p, i) =>
+        h(
+          "button",
+          { type: "button", class: "photo-tile", "aria-label": `Open photo from ${fmtStamp(p.created_at)}`, onclick: () => open(i) },
+          h("img", { src: `/api/photos/${p.id}?size=thumb`, alt: "", loading: "lazy" }),
+        ),
+      ),
+    );
+  }
+
+  async function load() {
+    photos = (await api(`/api/plants/${encodeURIComponent(plantId)}/photos`)).photos;
+    draw();
+  }
+
+  async function addFiles() {
+    const files = [...picker.files];
+    picker.value = "";
+    if (files.length === 0) return;
+    addButton.disabled = true;
+    let added = 0;
+    let lastError = "";
+    for (const [i, file] of files.entries()) {
+      status.textContent = files.length > 1 ? `Uploading ${i + 1} of ${files.length}…` : "Uploading…";
+      try {
+        await uploadPhoto(plantId, file);
+        added++;
+      } catch (err) {
+        lastError = err.message;
+      }
+    }
+    status.textContent = "";
+    addButton.disabled = false;
+    if (added > 0) toast(`Added ${plural(added, "photo")}`);
+    if (lastError) toast(added < files.length ? `${plural(files.length - added, "photo")} not added: ${lastError}` : lastError);
+    await load().catch((err) => toast(err.message));
+  }
+
+  const card = h(
+    "div",
+    { class: "card" },
+    h("div", { class: "photos-head" }, h("h3", {}, "Photos"), addButton, picker),
+    status,
+    empty,
+    grid,
+    viewer,
+  );
+  load().catch((err) => setChildren(empty, err.message));
+  return card;
+}
+
 async function viewPlant(id, sub) {
   if (id === "new") return plantForm(null);
   const root = h("div");
@@ -703,7 +909,7 @@ async function viewPlant(id, sub) {
         h("a", { href: `#/plant/${plant.id}/edit` }, h("button", { type: "button", class: "small secondary" }, "Edit plant")),
       ),
       h("div", { class: "grid-2" }, KINDS.map((k) => statusCard(plant, k, draw))),
-      h("div", { class: "card photos" }, h("p", {}, "Photos will live here"), h("p", { class: "hint" }, "Coming soon")),
+      photosCard(plant.id),
       facts.length > 0
         ? h("div", { class: "card" }, h("h3", {}, "Care notes"), h("dl", { class: "facts" }, facts.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])))
         : null,
@@ -1072,6 +1278,57 @@ async function viewPauses() {
 
 // ---------- Backup ----------
 
+// Storage: how full the database is. Photos are the part that grows.
+async function viewStorage() {
+  const d = await api("/api/storage");
+  const used = d.db_bytes;
+  const pct = Math.min(100, (used / d.limit_bytes) * 100);
+  const photoTotal = d.photos.photo_bytes + d.photos.thumb_bytes;
+  const other = Math.max(0, used - photoTotal);
+  const avg = d.photos.count > 0 ? photoTotal / d.photos.count : 0;
+  const room = Math.max(0, d.limit_bytes - used);
+  const level = pct >= 90 ? "high" : pct >= 70 ? "mid" : "low";
+  const stat = (label, value) => [h("dt", {}, label), h("dd", {}, value)];
+  return h(
+    "div",
+    {},
+    h("h2", {}, "Storage"),
+    h(
+      "div",
+      { class: "card" },
+      h("p", { class: "big-status" }, `${fmtBytes(used)} of ${fmtBytes(d.limit_bytes)} used (${pct < 10 ? pct.toFixed(1) : Math.round(pct)}%)`),
+      h("div", { class: `meter meter-${level}`, role: "img", "aria-label": `${Math.round(pct)}% of database storage used` }, h("div", { style: `width:${Math.max(pct, 0.5)}%` })),
+      h("p", { class: "hint" }, `${fmtBytes(room)} free on the Cloudflare free plan's ${fmtBytes(d.limit_bytes)} database limit.`),
+      avg > 0 ? h("p", { class: "hint" }, `At ${fmtBytes(Math.round(avg))} per photo (including its thumbnail), there is room for about ${Math.floor(room / avg).toLocaleString()} more.`) : null,
+      pct >= 80 ? h("p", { class: "error", role: "alert" }, "Getting full. Delete photos you no longer need, or move to a paid plan.") : null,
+    ),
+    h(
+      "div",
+      { class: "card" },
+      h("h3", {}, "What's using it"),
+      h(
+        "dl",
+        { class: "facts" },
+        stat("Photos", `${plural(d.photos.count, "photo")} · ${fmtBytes(photoTotal)}`),
+        stat("Full-size", fmtBytes(d.photos.photo_bytes)),
+        stat("Thumbnails", fmtBytes(d.photos.thumb_bytes)),
+        stat("Everything else", `${fmtBytes(other)} · ${plural(d.rows.plants, "plant")}, ${plural(d.rows.events, "care entry", "care entries")}, ${plural(d.rows.pauses, "pause")}, logins and overhead`),
+      ),
+    ),
+    d.per_plant.length > 0
+      ? h(
+          "div",
+          { class: "card" },
+          h("h3", {}, "Photos by plant"),
+          d.per_plant.map((p) =>
+            h("div", { class: "batch-plant" }, h("a", { class: "plant-link", href: `#/plant/${p.id}` }, p.name), h("span", { class: "hint" }, `${plural(p.photos, "photo")} · ${fmtBytes(p.bytes)}`)),
+          ),
+        )
+      : null,
+    h("p", { class: "hint" }, "The size comes from the database itself, so it includes indexes and overhead. Photos are not part of the JSON backup; keep the originals on your phone."),
+  );
+}
+
 async function viewBackup() {
   const status = h("p", { class: "status", role: "status" });
   const file = h("input", { type: "file", accept: "application/json,.json", onchange: () => (restore.disabled = file.files.length === 0) });
@@ -1102,7 +1359,7 @@ async function viewBackup() {
     h(
       "div",
       { class: "card" },
-      h("p", { class: "hint" }, "Download all plants, care history, and pauses as a JSON file. Restoring a file adds or updates items by ID, so restoring the same file twice is safe."),
+      h("p", { class: "hint" }, "Download all plants, care history, and pauses as a JSON file. Photos are not included; keep the originals on your phone. Restoring a file adds or updates items by ID, so restoring the same file twice is safe."),
       h(
         "p",
         {},
@@ -1187,7 +1444,7 @@ function resetCard() {
     "div",
     { class: "card reset-card" },
     h("h3", {}, "Full reset from a backup"),
-    h("p", { class: "hint" }, "Deletes every plant, care entry and pause, then loads the backup file. Use it to undo a mess. Download a backup of the current data first if you might want it back. Logins are not touched."),
+    h("p", { class: "hint" }, "Deletes every plant, care entry and pause that isn't in the backup file, along with the photos of any plant that is removed. Photos on plants that stay are kept. Use it to undo a mess. Download a backup of the current data first if you might want it back. Logins are not touched."),
     field("Backup file to restore", file),
     summary,
     field("Type RESET to confirm", confirmWord),
@@ -1205,6 +1462,7 @@ const views = {
   batches: viewBatches,
   pauses: viewPauses,
   backup: viewBackup,
+  storage: viewStorage,
   plant: viewPlant,
 };
 let routeToken = 0;
@@ -1216,7 +1474,7 @@ async function route() {
   for (const a of document.querySelectorAll("#nav a")) a.setAttribute("aria-current", a.dataset.tab === tab ? "page" : "false");
   const more = $("#nav .more");
   more.open = false;
-  more.classList.toggle("active", ["history", "batches", "pauses", "backup"].includes(tab));
+  more.classList.toggle("active", ["history", "batches", "pauses", "backup", "storage"].includes(tab));
   const token = ++routeToken;
   const root = $("#view");
   setChildren(root, h("p", { class: "hint" }, "Loading…"));

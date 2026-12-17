@@ -225,9 +225,10 @@ export async function updatePlant(db: D1Database, id: string, fields: Json): Pro
   return { status: 200, body: { ok: true } };
 }
 
-// Removes the plant along with its care history and its own pauses.
+// Removes the plant along with its care history, its own pauses, and its photos.
 export async function deletePlant(db: D1Database, id: string): Promise<Result> {
   await db.batch([
+    db.prepare("DELETE FROM plant_photos WHERE plant_id = ?").bind(id),
     db.prepare("DELETE FROM care_events WHERE plant_id = ?").bind(id),
     db.prepare("DELETE FROM pauses WHERE plant_id = ?").bind(id),
     db.prepare("DELETE FROM plants WHERE id = ?").bind(id),
@@ -432,7 +433,9 @@ export async function importData(db: D1Database, body: Json): Promise<Result> {
     // Ids are passed as one JSON list, so the number of rows can't hit SQLite's variable limit.
     // Children go first so the plant deletes don't trip the foreign keys.
     const ids = (rows: Json[]) => JSON.stringify(rows.map((r) => r?.id).filter((id) => typeof id === "string"));
+    // Photos aren't in backups: they go only with the plants that are removed, and stay on plants that remain.
     statements.push(
+      db.prepare("DELETE FROM plant_photos WHERE plant_id NOT IN (SELECT value FROM json_each(?))").bind(ids(plants)),
       db.prepare("DELETE FROM care_events WHERE id NOT IN (SELECT value FROM json_each(?))").bind(ids(events)),
       db.prepare("DELETE FROM pauses WHERE id NOT IN (SELECT value FROM json_each(?))").bind(ids(pauses)),
       db.prepare("DELETE FROM plants WHERE id NOT IN (SELECT value FROM json_each(?))").bind(ids(plants)),
@@ -516,9 +519,9 @@ export async function importData(db: D1Database, body: Json): Promise<Result> {
       events: events.length,
       pauses: pauses.length,
       replaced: replace,
-      removed_plants: removed(2),
-      removed_events: removed(0),
-      removed_pauses: removed(1),
+      removed_plants: removed(3),
+      removed_events: removed(1),
+      removed_pauses: removed(2),
     },
   };
 }

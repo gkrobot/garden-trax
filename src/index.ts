@@ -19,6 +19,7 @@ import {
   type Json,
   type Result,
 } from "./data";
+import { deletePhoto, listPhotos, servePhoto, storageStats, uploadPhoto } from "./photos";
 import { base32Decode, base32Encode, totpUri, verifyTotp } from "./totp";
 
 export interface Env {
@@ -74,6 +75,23 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
 
   // Writes need a same-origin request.
   if (method !== "GET" && !sameOrigin(request, url)) return json({ error: "forbidden" }, 403);
+
+  // Photos: uploads are multipart (not JSON), so these routes come before the JSON body is read.
+  const plantPhotos = pathname.match(/^\/api\/plants\/([^/]+)\/photos$/);
+  if (plantPhotos) {
+    const plantId = decodeURIComponent(plantPhotos[1]);
+    if (method === "GET") return send(await listPhotos(env.DB, plantId));
+    if (method === "POST") return send(await uploadPhoto(env.DB, plantId, request));
+    return json({ error: "method not allowed" }, 405);
+  }
+  const onePhoto = pathname.match(/^\/api\/photos\/([^/]+)$/);
+  if (onePhoto) {
+    const photoId = decodeURIComponent(onePhoto[1]);
+    if (method === "GET") return servePhoto(env.DB, photoId, url);
+    if (method === "DELETE") return send(await deletePhoto(env.DB, photoId));
+    return json({ error: "method not allowed" }, 405);
+  }
+  if (pathname === "/api/storage" && method === "GET") return send(await storageStats(env.DB));
 
   const body = method === "POST" || method === "PUT" ? await readJson(request) : null;
   if ((method === "POST" || method === "PUT") && !body) return json({ error: "invalid request" }, 400);
