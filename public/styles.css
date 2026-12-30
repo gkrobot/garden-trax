@@ -171,6 +171,8 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .plant-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.6rem; margin-bottom: 0.5rem; }
 .plant-place { margin: 0; font-size: 0.85rem; color: var(--muted); }
 .plant-go { font-size: 1.5rem; line-height: 1; color: var(--muted); }
+.plant-head-side { display: flex; align-items: center; gap: 0.6rem; flex-shrink: 0; }
+.plant-thumb { width: 3.25rem; height: 3.25rem; object-fit: cover; border-radius: 8px; background: var(--neutral-soft); display: block; }
 .care-row { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; padding: 0.45rem 0; border-top: 1px solid var(--line); }
 .care-status { display: grid; gap: 0.05rem; min-width: 0; }
 .care-kind { font-size: 0.78rem; color: var(--muted); }
