@@ -143,12 +143,22 @@ function withCare(plants: PlantRow[], last: LastRow[], pauses: PauseRow[], today
 }
 
 export async function listPlants(db: D1Database, today: string): Promise<Result> {
-  const [plants, last, pauses] = await Promise.all([
+  const [plants, last, pauses, photos] = await Promise.all([
     db.prepare(`SELECT ${PLANT_COLUMNS} FROM plants ORDER BY name COLLATE NOCASE`).all<PlantRow>(),
     db.prepare("SELECT plant_id, kind, MAX(done_on) AS last_on FROM care_events GROUP BY plant_id, kind").all<LastRow>(),
     db.prepare("SELECT id, kind, plant_id, start_on, end_on, yearly, reason FROM pauses").all<PauseRow>(),
+    // The newest photo per plant (same order as the plant page), for the thumbnail on the plant list. Reads no image bytes.
+    db
+      .prepare(
+        `SELECT p.id AS plant_id,
+                (SELECT ph.id FROM plant_photos ph WHERE ph.plant_id = p.id ORDER BY ph.created_at DESC, ph.id LIMIT 1) AS photo_id
+           FROM plants p`,
+      )
+      .all<{ plant_id: string; photo_id: string | null }>(),
   ]);
-  return { status: 200, body: { today, plants: withCare(plants.results, last.results, pauses.results, today) } };
+  const latestPhoto = new Map(photos.results.map((r) => [r.plant_id, r.photo_id]));
+  const withPhoto = withCare(plants.results, last.results, pauses.results, today).map((p) => ({ ...p, latest_photo_id: latestPhoto.get(p.id) ?? null }));
+  return { status: 200, body: { today, plants: withPhoto } };
 }
 
 export async function getPlant(db: D1Database, id: string, today: string): Promise<Result> {

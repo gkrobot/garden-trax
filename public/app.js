@@ -464,7 +464,13 @@ async function viewPlants() {
             "div",
             { class: "plant-head" },
             h("div", {}, h("h3", {}, h("a", { href: `#/plant/${p.id}` }, p.name)), p.location ? h("p", { class: "plant-place" }, p.location) : null),
-            h("span", { class: "plant-go", "aria-hidden": "true" }, "›"),
+            h(
+              "div",
+              { class: "plant-head-side" },
+              // Newest photo, only when the plant has one.
+              p.latest_photo_id ? h("img", { class: "plant-thumb", src: `/api/photos/${p.latest_photo_id}?size=thumb`, alt: "", loading: "lazy" }) : null,
+              h("span", { class: "plant-go", "aria-hidden": "true" }, "›"),
+            ),
           ),
           KINDS.map((k) => careRow(p, k, draw)),
         ),
